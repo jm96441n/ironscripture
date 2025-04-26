@@ -1,0 +1,45 @@
+{{ define "title" }}Iron Scripture{{ end }}
+{{ define "main" }}
+  <!-- Main Content -->
+  <main class="main-content">
+    <!-- Daily Verse -->
+    <div class="daily-verse">
+      <div class="daily-verse-date">Today's Wisdom • {{ .CurEntry.Date }}</div>
+      <div class="daily-verse-chapter">{{ .CurEntry.Title }}</div>
+      <p class="daily-verse-content">
+        {{ range .CurEntry.Verse }}
+          {{ . }}
+        {{ end }}
+      </p>
+      <button class="share-button">
+        <i class="fas fa-share-alt"></i>
+        Share this wisdom
+      </button>
+    </div>
+
+    <!-- Verse History -->
+    <div class="verse-history">
+      <div class="verse-history-header">
+        <h2 class="history-title">
+          <i class="fas fa-scroll"></i>
+          Previous Verses
+        </h2>
+        <!-- <a href="#" class="view-all">View all</a> -->
+      </div>
+
+      <div class="verse-cards">
+        {{ range .PrevEntries }}
+          <div class="verse-card">
+            <div class="verse-card-date">{{ .Date }}</div>
+            <div class="verse-card-chapter">{{ .Title }}</div>
+            <p>
+              {{ range .Verse }}
+                {{ . }}
+              {{ end }}
+            </p>
+          </div>
+        {{ end }}
+      </div>
+    </div>
+  </main>
+{{ end }}

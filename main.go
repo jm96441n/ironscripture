@@ -1,0 +1,154 @@
+package main
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"os"
+	"runtime/debug"
+	"time"
+
+	"github.com/anthropics/anthropic-sdk-go"
+	srv "github.com/jm96441n/ironscripture/ironscripture/http"
+	"github.com/jm96441n/ironscripture/ironscripture/store"
+	"github.com/jm96441n/ironscripture/metrics"
+	"github.com/jm96441n/ironscripture/migrations"
+	"github.com/jm96441n/ironscripture/ui"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	_ "modernc.org/sqlite"
+)
+
+func logLevelFromString(level string) slog.Level {
+	switch level {
+	case "ERROR":
+		return slog.LevelError
+	case "WARN":
+		return slog.LevelWarn
+	case "DEBUG":
+		return slog.LevelDebug
+	default:
+		return slog.LevelInfo
+	}
+}
+
+func main() {
+	ctx := context.Background()
+	level := logLevelFromString(os.Getenv("LOG_LEVEL"))
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
+	var version string
+
+	buildInfo, ok := debug.ReadBuildInfo()
+	if !ok {
+		logger.ErrorContext(ctx, "Error reading build info")
+		os.Exit(1)
+	}
+
+	for _, setting := range buildInfo.Settings {
+		if setting.Key == "vcs.revision" {
+			logger.InfoContext(ctx, "Git version", slog.Any("vcs.revision", setting.Value))
+			version = setting.Value
+			break
+		}
+	}
+
+	if version == "" {
+		slog.Error("Could not find version in buildinfo")
+	}
+
+	collectorEndpoint := os.Getenv("COLLECTOR_ENDPOINT")
+	if collectorEndpoint == "" {
+		logger.ErrorContext(ctx, "COLLECTOR_ENDPOINT is not set")
+		os.Exit(1)
+	}
+
+	telemetry, err := metrics.NewTelemetry(ctx, metrics.Config{
+		ServiceName:       "ironscripture",
+		ServiceVersion:    version,
+		Enabled:           true,
+		CollectorEndpoint: collectorEndpoint,
+		LogLevel:          level,
+	})
+	if err != nil {
+		logger.ErrorContext(ctx, "Error building telemetry", slog.Any("err", err))
+		os.Exit(1)
+	}
+
+	defer telemetry.Shutdown(ctx)
+
+	logger = telemetry.Logger()
+	logger.Info("successfully setup otel")
+
+	err = os.MkdirAll("/home/myuser/app/data", 0755)
+	if err != nil {
+		logger.ErrorContext(ctx, "Error creating data directory", slog.Any("err", err))
+		os.Exit(1)
+	}
+
+	db, err := store.NewDB(ctx, logger, "/home/myuser/app/data/ironscripture.db")
+	if err != nil {
+		logger.ErrorContext(ctx, "Error creating db", slog.Any("err", err))
+		os.Exit(1)
+	}
+
+	defer db.Close()
+
+	err = db.RunMigrations(ctx, logger, migrations.MigrationsFS)
+	if err != nil {
+		logger.ErrorContext(ctx, "Error running migrations", slog.Any("err", err))
+		os.Exit(1)
+	}
+
+	addr := os.Getenv("ADDR")
+	if addr == "" {
+		logger.Info("ADDR is not set, defaulting to :4000")
+		addr = ":4000"
+	}
+
+	// defaults to os.LookupEnv("ANTHROPIC_API_KEY")
+	client := anthropic.NewClient()
+
+	a, err := srv.NewApp(logger, db, client, ui.TemplateFS)
+	if err != nil {
+		logger.ErrorContext(ctx, "Error creating app", slog.Any("err", err))
+		os.Exit(1)
+	}
+
+	go func() {
+		server := http.Server{
+			Addr: ":4004",
+			Handler: otelhttp.NewHandler(a.InternalRoutes(), "ironscripture",
+				otelhttp.WithMessageEvents(otelhttp.ReadEvents, otelhttp.WriteEvents),
+				otelhttp.WithMeterProvider(telemetry.MeterProvider()),
+				otelhttp.WithTracerProvider(telemetry.TracerProvider()),
+			),
+			ErrorLog:     slog.NewLogLogger(logger.Handler(), slog.LevelError),
+			IdleTimeout:  time.Minute,
+			ReadTimeout:  5 * time.Second,
+			WriteTimeout: 10 * time.Second,
+		}
+		logger.Info("starting internal server", slog.String("addr", ":4004"))
+
+		err = server.ListenAndServe()
+		logger.Error(err.Error())
+		os.Exit(1)
+	}()
+
+	server := http.Server{
+		Addr: addr,
+		Handler: otelhttp.NewHandler(a.AppRoutes(), "ironscripture",
+			otelhttp.WithMessageEvents(otelhttp.ReadEvents, otelhttp.WriteEvents),
+			otelhttp.WithMeterProvider(telemetry.MeterProvider()),
+			otelhttp.WithTracerProvider(telemetry.TracerProvider()),
+		),
+		ErrorLog:     slog.NewLogLogger(logger.Handler(), slog.LevelError),
+		IdleTimeout:  time.Minute,
+		ReadTimeout:  5 * time.Second,
+		WriteTimeout: 10 * time.Second,
+	}
+
+	logger.Info("starting server", slog.String("addr", addr))
+
+	err = server.ListenAndServe()
+	logger.Error(err.Error())
+	os.Exit(1)
+}

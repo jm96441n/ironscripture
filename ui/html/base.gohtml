@@ -1,0 +1,52 @@
+{{ define "base" }}
+  <!DOCTYPE html>
+  <html lang="en">
+    <head>
+      <meta charset="UTF-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+      <title>{{ template "title" . }} - The Iron Scripture</title>
+      <link
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
+        rel="stylesheet"
+      />
+      <link href="{{ assetPath "css/main.css" }}" rel="stylesheet" />
+      <script src="{{ assetPath "js/main.js" }}"></script>
+    </head>
+    <body>
+      <!-- Top Navigation -->
+      <nav class="top-nav">
+        <div class="nav-container">
+          <h1 class="nav-title">The Iron Scripture</h1>
+          <div class="nav-actions">
+            <i class="fas fa-ellipsis-v"></i>
+          </div>
+        </div>
+      </nav>
+
+      <!-- Main Content -->
+      {{ template "main" . }}
+
+      <!-- Bottom Navigation -->
+      <nav class="bottom-nav">
+        <div class="bottom-nav-container">
+          <a href="#" class="bottom-nav-item active">
+            <i class="fas fa-book"></i>
+            <span>Today</span>
+          </a>
+          <a href="#" class="bottom-nav-item">
+            <i class="fas fa-scroll"></i>
+            <span>History</span>
+          </a>
+          <a href="#" class="bottom-nav-item">
+            <i class="fas fa-bookmark"></i>
+            <span>Saved</span>
+          </a>
+          <a href="#" class="bottom-nav-item">
+            <i class="fas fa-user"></i>
+            <span>Profile</span>
+          </a>
+        </div>
+      </nav>
+    </body>
+  </html>
+{{ end }}
