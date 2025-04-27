@@ -117,10 +117,10 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Install Bitwarden CLI via Snap
+      - name: Install JQ via apt and Bitwarden CLI via Snap
         run: |
           sudo apt-get update
-          sudo apt-get install -y snapd
+          sudo apt-get install -y snapd jq
           sudo snap install bw
 
       - name: Fetch SSH Keys from Bitwarden
@@ -132,8 +132,8 @@ jobs:
           export BW_SESSION="$(bw unlock --passwordenv BW_PASSWORD --raw)"
 
           # Fetch SSH keys from Bitwarden
-          echo "$(bw get notes iron-ssh-private-key)" > ssh_private_key
-          echo "$(bw get notes iron-ssh-public-key)" > ssh_public_key
+          echo "$(bw get item iron-ssh | jq '.sshKey.privateKey')" > ssh_private_key
+          echo "$(bw get item iron-ssh | jq '.sshKey.publicKey')" > ssh_public_key
 
           # Set as environment variables for Terraform
           echo "TF_VAR_ssh_private_key=$(cat ssh_private_key)" >> $GITHUB_ENV
