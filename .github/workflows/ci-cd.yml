@@ -1,4 +1,5 @@
-name: CI/CD Pipeline
+# This file is deprecated and replaced by infrastructure.yml and application.yml
+name: Deprecated CI/CD Pipeline
 
 on:
   push:
@@ -103,6 +104,35 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Install Bitwarden CLI via Snap
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y snapd
+          sudo snap install bw
+
+      - name: Fetch SSH Keys from Bitwarden
+        run: |
+          # Login to Bitwarden
+          bw config server https://vault.bitwarden.com
+          bw login --apikey
+          # Unlock the vault
+          export BW_SESSION="$(bw unlock --passwordenv BW_PASSWORD --raw)"
+
+          # Fetch SSH keys from Bitwarden
+          echo "$(bw get notes iron-ssh-private-key)" > ssh_private_key
+          echo "$(bw get notes iron-ssh-public-key)" > ssh_public_key
+
+          # Set as environment variables for Terraform
+          echo "TF_VAR_ssh_private_key=$(cat ssh_private_key)" >> $GITHUB_ENV
+          echo "TF_VAR_ssh_public_key=$(cat ssh_public_key)" >> $GITHUB_ENV
+
+          # Logout from Bitwarden
+          bw logout
+        env:
+          BW_CLIENTID: ${{ secrets.BW_CLIENTID }}
+          BW_CLIENTSECRET: ${{ secrets.BW_CLIENTSECRET }}
+          BW_PASSWORD: ${{ secrets.BW_PASSWORD }}
+
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
@@ -128,8 +158,6 @@ jobs:
         working-directory: infra/terraform
         env:
           TF_VAR_do_token: ${{ secrets.DO_TOKEN }}
-          TF_VAR_ssh_private_key: ${{ secrets.SSH_PRIVATE_KEY }}
-          TF_VAR_ssh_public_key: ${{ secrets.SSH_PUBLIC_KEY }}
           TF_VAR_packer_image_id: ${{ vars.PACKER_IMAGE_ID }}
 
       - name: Terraform Apply
@@ -137,8 +165,6 @@ jobs:
         working-directory: infra/terraform
         env:
           TF_VAR_do_token: ${{ secrets.DO_TOKEN }}
-          TF_VAR_ssh_private_key: ${{ secrets.SSH_PRIVATE_KEY }}
-          TF_VAR_ssh_public_key: ${{ secrets.SSH_PUBLIC_KEY }}
           TF_VAR_packer_image_id: ${{ vars.PACKER_IMAGE_ID }}
 
       - name: Extract Terraform Outputs
@@ -148,9 +174,22 @@ jobs:
         working-directory: infra/terraform
         env:
           TF_VAR_do_token: ${{ secrets.DO_TOKEN }}
-          TF_VAR_ssh_private_key: ${{ secrets.SSH_PRIVATE_KEY }}
-          TF_VAR_ssh_public_key: ${{ secrets.SSH_PUBLIC_KEY }}
           TF_VAR_packer_image_id: ${{ vars.PACKER_IMAGE_ID }}
+
+      - name: Update Repository Variable
+        uses: actions/github-script@v7
+        env:
+          VPS_IP: ${{ steps.extract_terraform_output.outputs.vps_ip }}
+        with:
+          github-token: ${{ secrets.REPO_ADMIN_TOKEN }}
+          script: |
+            await github.rest.actions.setRepoVariable({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              name: 'SERVER_IP',
+              value: process.env.VPS_IP
+            });
+            console.log('Updated SERVER_IP repository variable to: ' + process.env.SERVER_IP);
 
   lint-and-test:
     name: Lint and Test
@@ -209,12 +248,32 @@ jobs:
       - name: Install Kamal
         run: gem install kamal
 
-      - name: Set up SSH
+      - name: Install Bitwarden CLI via Snap
         run: |
+          sudo apt-get update
+          sudo apt-get install -y snapd
+          sudo snap install bw
+
+      - name: Get SSH Key from Bitwarden
+        run: |
+          # Login to Bitwarden
+          bw config server https://vault.bitwarden.com
+          bw login --apikey
+          # Unlock the vault
+          export BW_SESSION="$(bw unlock --passwordenv BW_PASSWORD --raw)"
+
+          # Set up SSH key
           mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_rsa
+          bw get notes iron-ssh-private-key > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
-          ssh-keyscan -H ${{ needs.terraform.outputs.vps_ip }} >> ~/.ssh/known_hosts
+          ssh-keyscan -H ${{ vars.SERVER_IP }} >> ~/.ssh/known_hosts
+
+          # Logout from Bitwarden
+          bw logout
+        env:
+          BW_CLIENTID: ${{ secrets.BW_CLIENTID }}
+          BW_CLIENTSECRET: ${{ secrets.BW_CLIENTSECRET }}
+          BW_PASSWORD: ${{ secrets.BW_PASSWORD }}
 
       - name: Deploy with Kamal
         run: kamal deploy
@@ -222,4 +281,4 @@ jobs:
           KAMAL_REGISTRY_PASSWORD: ${{ secrets.KAMAL_REGISTRY_PASSWORD }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
-          SERVER_IP: ${{ needs.terraform.outputs.vps_ip }}
+          SERVER_IP: ${{ vars.SERVER_IP }}
