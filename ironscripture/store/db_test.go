@@ -79,4 +79,3 @@ func TestDBClose(t *testing.T) {
 		}
 	})
 }
-

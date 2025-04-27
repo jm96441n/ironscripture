@@ -11,12 +11,18 @@ packer {
   }
 }
 
+locals {
+  timestamp  = formatdate("YYYYMMDDhhmmss", timestamp())
+  image_name = "ironscripture-${local.timestamp}"
+}
+
 source "digitalocean" "app" {
-  image        = "ubuntu-24-04-x64"
-  region       = "nyc2"
-  size         = "s-1vcpu-1gb"
-  ssh_username = "root"
+  image                   = "ubuntu-24-04-x64"
+  region                  = "nyc2"
+  size                    = "s-1vcpu-1gb"
+  ssh_username            = "root"
   temporary_key_pair_type = "ed25519"
+  snapshot_name           = local.image_name
 }
 
 
@@ -24,7 +30,9 @@ build {
   sources = ["source.digitalocean.app"]
 
   provisioner "ansible" {
-    playbook_file = "../ansible/packer_provision.yml"
-    extra_arguments = [ "--scp-extra-args", "'-O'"] 
+    playbook_file   = "../ansible/packer_provision.yml"
+    extra_arguments = ["--scp-extra-args", "'-O'"]
   }
+
+  post-processor "manifest" {}
 }

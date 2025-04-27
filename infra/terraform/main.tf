@@ -5,12 +5,30 @@ variable "region" {
   default     = "nyc2"
 }
 
+// packer image ID variable
+variable "packer_image_id" {
+  description = "The ID of the Packer-built image to use"
+  type        = string
+}
+
+// ssh private key
+variable "ssh_private_key" {
+  description = "ssh private key"
+  type        = string
+}
+
+// ssh public key
+variable "ssh_public_key" {
+  description = "ssh public key"
+  type        = string
+}
+
 data "digitalocean_image" "base_image" {
-  name = "packer-1738531229"
+  id = var.packer_image_id
 }
 
 resource "digitalocean_droplet" "app" {
-  image  = data.digitalocean_image.base_image.image
+  image  = data.digitalocean_image.base_image.id
   name   = "web-1"
   region = var.region
   size   = "s-1vcpu-1gb"
@@ -27,14 +45,15 @@ resource "digitalocean_droplet" "app" {
       type        = "ssh"
       host        = self.ipv4_address
       user        = "root"
-      private_key = file("~/.ssh/do")
+      private_key = var.ssh_private_key
       timeout     = "2m"
     }
   }
 }
 
 data "digitalocean_ssh_key" "terraform" {
-  name = "do"
+  name       = "ssh-key"
+  public_key = var.ssh_public_key
 }
 
 resource "digitalocean_domain" "default" {
@@ -60,11 +79,19 @@ resource "digitalocean_volume_attachment" "app" {
   ]
 }
 
+resource "digitalocean_project" "ironscripture" {
+  name        = "Iron Scripture"
+  description = "App to show verses of the day from the iron scriptures."
+  purpose     = "Web Application"
+  environment = "Prod"
+  resources   = [digitalocean_droplet.app.urn, digitalocean_volume.app.urn]
+  depends_on = [
+    digitalocean_volume.app,
+    digitalocean_droplet.app
+  ]
+}
+
 # outputs.tf
 output "vps_ip" {
   value = digitalocean_droplet.app.ipv4_address
-}
-
-output "registry_endpoint" {
-  value = digitalocean_container_registry.registry.endpoint
 }
