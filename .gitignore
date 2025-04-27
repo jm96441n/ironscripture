@@ -1,4 +1,28 @@
+# Ignore all
+*
+
+# Unignore all with extensions
+!*.*
+
+# Unignore all dirs
+!*/
+
+!Dockerfile
+!Makefile
+!Caddyfile
+
+/data/
+
+tmp/**
 .envrc
-./tmp
-./data
+.git
+**/**/secret.pass
+
+**/**/*.tfstate*
+
+ui/dist
+
+cover.html
+cover.out
+
 

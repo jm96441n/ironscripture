@@ -16,9 +16,7 @@ func (d DB) CreateVerse(ctx context.Context, params CreateVerseParams) error {
 	return nil
 }
 
-type verseAssignFn func(date, title, verse string)
-
-func (d DB) ListVerses(ctx context.Context, assignFn verseAssignFn) error {
+func (d DB) ListVerses(ctx context.Context, assignFn func(date, title, verse string)) error {
 	rows, err := d.db.QueryContext(ctx, "SELECT date, title, verse FROM verses")
 	if err != nil {
 		return err
@@ -36,7 +34,6 @@ func (d DB) ListVerses(ctx context.Context, assignFn verseAssignFn) error {
 		}
 
 		assignFn(date, title, verse)
-
 	}
 
 	if err := rows.Err(); err != nil {

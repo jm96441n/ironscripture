@@ -2,6 +2,7 @@ package http
 
 import (
 	"bytes"
+	"context"
 	"embed"
 	"io/fs"
 	"log/slog"
@@ -9,22 +10,30 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/anthropics/anthropic-sdk-go"
 	"github.com/jm96441n/assetid/assetid"
 	"github.com/jm96441n/ironscripture/ironscripture/store"
 	"github.com/jm96441n/ironscripture/metrics"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
+type claude interface {
+	GetClaudeResponse(ctx context.Context, prompt string) (string, error)
+}
+
+type verseStore interface {
+	CreateVerse(ctx context.Context, verse store.CreateVerseParams) error
+	ListVerses(ctx context.Context, assignFn func(date, title, verse string)) error
+}
+
 type App struct {
 	logger        *slog.Logger
 	templateCache map[string]*template.Template
-	db            store.DB
-	claudeClient  anthropic.Client
+	db            verseStore
+	claudeClient  claude
 	loader        *assetid.Loader
 }
 
-func NewApp(logger *slog.Logger, db store.DB, claudeClient anthropic.Client, uiFS embed.FS) (App, error) {
+func NewApp(logger *slog.Logger, db verseStore, claudeClient claude, uiFS embed.FS) (App, error) {
 	assetDir, err := fs.Sub(uiFS, "dist")
 	if err != nil {
 		logger.Error(err.Error())

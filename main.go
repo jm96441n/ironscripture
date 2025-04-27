@@ -8,7 +8,7 @@ import (
 	"runtime/debug"
 	"time"
 
-	"github.com/anthropics/anthropic-sdk-go"
+	"github.com/jm96441n/ironscripture/ironscripture"
 	srv "github.com/jm96441n/ironscripture/ironscripture/http"
 	"github.com/jm96441n/ironscripture/ironscripture/store"
 	"github.com/jm96441n/ironscripture/metrics"
@@ -104,8 +104,7 @@ func main() {
 		addr = ":4000"
 	}
 
-	// defaults to os.LookupEnv("ANTHROPIC_API_KEY")
-	client := anthropic.NewClient()
+	client := ironscripture.NewClaudeClient(logger)
 
 	a, err := srv.NewApp(logger, db, client, ui.TemplateFS)
 	if err != nil {

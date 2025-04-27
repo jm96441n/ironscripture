@@ -1,6 +1,7 @@
 package http
 
 import (
+	"encoding/json"
 	"io/fs"
 	"log"
 	"log/slog"
@@ -25,6 +26,10 @@ func (a App) AppRoutes() http.Handler {
 		{
 			path:    "GET /",
 			handler: a.homeHandler,
+		},
+		{
+			path:    "GET /health",
+			handler: a.healthHandler,
 		},
 	}
 
@@ -85,4 +90,21 @@ type PageVerse struct {
 	Date  string
 	Title string
 	Verse []string
+}
+
+// healthHandler responds with a 200 OK status to indicate the service is up and running
+func (a App) healthHandler(w http.ResponseWriter, r *http.Request) {
+	type HealthResponse struct {
+		Status  string `json:"status"`
+		Version string `json:"version"`
+	}
+
+	response := HealthResponse{
+		Status:  "ok",
+		Version: "1.0.0",
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(response)
 }

@@ -66,7 +66,7 @@ func NewTelemetry(ctx context.Context, cfg Config) (TelemetryProvider, error) {
 	logger := slog.New(
 		slogmulti.Fanout(
 			slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel}),
-			otelslog.NewHandler("movieswithfriends", otelslog.WithLoggerProvider(lp), otelslog.WithSource(true)),
+			otelslog.NewHandler("ironscripture", otelslog.WithLoggerProvider(lp), otelslog.WithSource(true)),
 		))
 
 	mp, err := newMeterProvider(ctx, rp, cfg.CollectorEndpoint)
