@@ -14,8 +14,8 @@ on:
       - 'infra/**'
   push:
     branches: [main]
-    paths:
-      - 'infra/**'
+    # paths:
+    # - 'infra/**'
 
 jobs:
   detect-changes:
@@ -48,8 +48,8 @@ jobs:
     outputs:
       image_id: ${{ steps.extract_image_id.outputs.image_id }}
       built_new_image: ${{ steps.build_status.outputs.built_new_image }}
-    if: |
-      github.ref == 'refs/heads/main'
+    # if: |
+    # github.ref == 'refs/heads/main'
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -66,15 +66,15 @@ jobs:
           ansible --version
 
       - name: Initialize Packer
-        run: packer init infra/packer/base.pkr.hcl
+        run: cd infra/packer && packer init ./base.pkr.hcl
 
       - name: Validate Packer Template
-        run: packer validate infra/packer/base.pkr.hcl
+        run: cd infra/packer && packer validate ./base.pkr.hcl
         env:
           DIGITALOCEAN_TOKEN: ${{ secrets.DO_TOKEN }}
 
       - name: Build Packer Image
-        run: packer build infra/packer/base.pkr.hcl
+        run: cd infra/packer && packer build ./base.pkr.hcl
         env:
           DIGITALOCEAN_TOKEN: ${{ secrets.DO_TOKEN }}
 
@@ -216,4 +216,3 @@ jobs:
         with:
           token: ${{ secrets.REPO_ADMIN_TOKEN }}
           event-type: infrastructure-completed
-
