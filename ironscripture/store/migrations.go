@@ -13,7 +13,7 @@ import (
 
 func (d DB) RunMigrations(ctx context.Context, logger *slog.Logger, migrationsFS embed.FS) error {
 	logger.Info("running migrations")
-	ctx, cancel := context.WithTimeout(context.Background(), time.Second*2)
+	ctx, cancel := context.WithTimeout(ctx, time.Second*2)
 	defer cancel()
 
 	goose.SetLogger(gooseLogger{ctx: ctx, logger: logger})

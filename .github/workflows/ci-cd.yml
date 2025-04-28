@@ -59,9 +59,22 @@ jobs:
         with:
           version: '1.12.0'
 
+      # Cache apt packages
+      - name: Cache apt packages
+        uses: actions/cache@v3
+        id: apt-cache
+        with:
+          path: /var/cache/apt/archives
+          key: ${{ runner.os }}-apt-${{ hashFiles('**/apt-packages.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-apt-
+
       - name: Install dependencies
         run: |
-          sudo apt-get update
+          echo "jq ansible" > apt-packages.txt
+          if [ "${{ steps.apt-cache.outputs.cache-hit }}" != "true" ]; then
+            sudo apt-get update
+          fi
           sudo apt-get install -y jq ansible
           ansible --version
 
@@ -82,7 +95,7 @@ jobs:
         id: extract_image_id
         run: |
           # Extract the image ID from the manifest.json file
-          IMAGE_ID=$(jq -r '.builds[-1].artifact_id | split(":") | .[1]' infra/packer/manifest.json)
+          IMAGE_ID=$(jq -r '.builds[-1].artifact_id | split(":") | .[1]' infra/packer/packer-manifest.json)
           echo "image_id=${IMAGE_ID}" >> $GITHUB_OUTPUT
           echo "Built image ID: ${IMAGE_ID}"
 
@@ -119,11 +132,39 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      # Cache apt packages
+      - name: Cache apt packages for Terraform
+        uses: actions/cache@v3
+        id: apt-tf-cache
+        with:
+          path: /var/cache/apt/archives
+          key: ${{ runner.os }}-apt-tf-${{ hashFiles('**/terraform-apt-packages.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-apt-tf-
+
+      # Cache snap packages
+      - name: Cache snap packages
+        uses: actions/cache@v3
+        id: snap-cache
+        with:
+          path: ~/snap
+          key: ${{ runner.os }}-snap-${{ hashFiles('**/snap-packages.txt') }}
+
       - name: Install JQ via apt and Bitwarden CLI via Snap
         run: |
-          sudo apt-get update
+          echo "snapd jq" > terraform-apt-packages.txt
+          echo "bw" > snap-packages.txt
+
+          if [ "${{ steps.apt-tf-cache.outputs.cache-hit }}" != "true" ]; then
+            sudo apt-get update
+          fi
           sudo apt-get install -y snapd jq
-          sudo snap install bw
+
+          if [ "${{ steps.snap-cache.outputs.cache-hit }}" != "true" ]; then
+            sudo snap install bw
+          else
+            echo "Using cached Bitwarden CLI"
+          fi
 
       - name: Fetch SSH Keys from Bitwarden
         run: |
@@ -148,10 +189,22 @@ jobs:
           BW_CLIENTSECRET: ${{ secrets.BW_CLIENTSECRET }}
           BW_PASSWORD: ${{ secrets.BW_PASSWORD }}
 
+      # Cache Terraform plugins and modules
+      - name: Cache Terraform
+        uses: actions/cache@v3
+        with:
+          path: |
+            ~/.terraform.d/plugin-cache
+            infra/terraform/.terraform
+          key: ${{ runner.os }}-terraform-${{ hashFiles('infra/terraform/.terraform.lock.hcl') }}
+          restore-keys: |
+            ${{ runner.os }}-terraform-
+
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: '1.11.4'
+          terraform_wrapper: false
 
       - name: Terraform Init
         run: terraform init
@@ -226,28 +279,28 @@ jobs:
           go-version: '1.24'
           cache: true
 
+      # Cache Go modules
+      - name: Go Build Cache
+        uses: actions/cache@v3
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+          restore-keys: |
+            ${{ runner.os }}-go-
+
       - name: Build Assets
         run: make build-assets
 
       - name: Verify dependencies
         run: go mod verify
 
-      - name: Run go fmt
-        run: |
-          if [ "$(gofmt -l $(find . -name '*.go' | grep -v '/vendor/') | wc -l)" -gt 0 ]; then
-            echo "Go files need to be formatted with 'go fmt':"
-            gofmt -l $(find . -name '*.go' | grep -v '/vendor/')
-            exit 1
-          fi
-
-      - name: Run go vet
-        run: go vet ./...
-
       - name: Install staticcheck
         run: go install honnef.co/go/tools/cmd/staticcheck@latest
 
-      - name: Run staticcheck
-        run: staticcheck ./...
+      - name: Lint
+        run: make lint
 
       - name: Run tests
         run: go test -v ./...
@@ -275,14 +328,52 @@ jobs:
           ruby-version: '3.3'
           bundler-cache: true
 
+      # Cache Ruby gems
+      - name: Cache Ruby gems
+        uses: actions/cache@v3
+        with:
+          path: vendor/bundle
+          key: ${{ runner.os }}-gems-${{ hashFiles('**/Gemfile.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-gems-
+
       - name: Install Kamal
-        run: gem install kamal
+        run: |
+          gem install kamal --no-document
+
+      # Cache apt packages
+      - name: Cache apt packages for Deploy
+        uses: actions/cache@v3
+        id: apt-deploy-cache
+        with:
+          path: /var/cache/apt/archives
+          key: ${{ runner.os }}-apt-deploy-${{ hashFiles('**/deploy-apt-packages.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-apt-deploy-
+
+      # Cache snap packages
+      - name: Cache snap packages for Deploy
+        uses: actions/cache@v3
+        id: snap-deploy-cache
+        with:
+          path: ~/snap
+          key: ${{ runner.os }}-snap-deploy-${{ hashFiles('**/deploy-snap-packages.txt') }}
 
       - name: Install Bitwarden CLI via Snap
         run: |
-          sudo apt-get update
+          echo "snapd" > deploy-apt-packages.txt
+          echo "bw" > deploy-snap-packages.txt
+
+          if [ "${{ steps.apt-deploy-cache.outputs.cache-hit }}" != "true" ]; then
+            sudo apt-get update
+          fi
           sudo apt-get install -y snapd
-          sudo snap install bw
+
+          if [ "${{ steps.snap-deploy-cache.outputs.cache-hit }}" != "true" ]; then
+            sudo snap install bw
+          else
+            echo "Using cached Bitwarden CLI"
+          fi
 
       - name: Get SSH Key from Bitwarden
         run: |
@@ -312,4 +403,3 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
           SERVER_IP: ${{ vars.SERVER_IP }}
-

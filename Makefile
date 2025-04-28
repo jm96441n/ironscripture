@@ -15,8 +15,17 @@ staticcheck:
 vet:
 	@go vet ./...
 
+.PHONY: check-fmt
+check-fmt:
+	@GO_FILES=$$(find . -name '*.go' | grep -v '/vendor/'); \
+	if [ "$$(gofmt -l $$GO_FILES | wc -l)" -gt 0 ]; then \
+		echo "Go files need to be formatted with 'go fmt':"; \
+		gofmt -l $$GO_FILES; \
+		exit 1; \
+	fi
+
 .PHONY: lint
-lint: vet staticcheck
+lint: check-fmt vet staticcheck
 ### INFRA/DEPLOY
 
 .PHONY: pkr
