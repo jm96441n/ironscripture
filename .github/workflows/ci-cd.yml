@@ -106,7 +106,7 @@ jobs:
         with:
           github-token: ${{ secrets.REPO_ADMIN_TOKEN }}
           script: |
-            await github.rest.actions.setRepoVariable({
+            await github.rest.actions.createRepoVariable({
               owner: context.repo.owner,
               repo: context.repo.repo,
               name: 'PACKER_IMAGE_ID',
@@ -251,7 +251,7 @@ jobs:
         with:
           github-token: ${{ secrets.REPO_ADMIN_TOKEN }}
           script: |
-            await github.rest.actions.setRepoVariable({
+            await github.rest.actions.createRepoVariable({
               owner: context.repo.owner,
               repo: context.repo.repo,
               name: 'SERVER_IP',
