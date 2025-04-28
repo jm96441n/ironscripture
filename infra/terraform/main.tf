@@ -83,7 +83,7 @@ resource "digitalocean_project" "ironscripture" {
   name        = "Iron Scripture"
   description = "App to show verses of the day from the iron scriptures."
   purpose     = "Web Application"
-  environment = "Prod"
+  environment = "production"
   resources   = [digitalocean_droplet.app.urn, digitalocean_volume.app.urn]
   depends_on = [
     digitalocean_volume.app,
