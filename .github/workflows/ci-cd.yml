@@ -328,9 +328,9 @@ jobs:
     # If this is a PR, or if there are no infrastructure changes, run this job immediately
     # Otherwise, wait for terraform to complete
     if: |
-      github.event_name == 'pull_request' || 
-      needs.detect-changes.outputs.infrastructure_changes != 'true' ||
-      (needs.detect-changes.outputs.infrastructure_changes == 'true' && needs.terraform.result == 'true')
+      github.event_name == 'pull_request' || always() &&
+      (needs.detect-changes.outputs.infrastructure_changes != 'true' ||
+      (needs.detect-changes.outputs.infrastructure_changes == 'true' && needs.terraform.result == 'true'))
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
