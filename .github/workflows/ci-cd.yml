@@ -123,7 +123,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [detect-changes, packer-build]
     if: |
-      github.ref == 'refs/heads/main' && (always() && (needs.packer-build.result == 'success' || needs.packer-build.result = 'skipped')))
+      github.ref == 'refs/heads/main' && (always() && (needs.packer-build.result == 'success' || needs.packer-build.result == 'skipped')))
     # (needs.detect-changes.outputs.terraform_changes == 'true' || inputs.force_infrastructure == true ||
     # (always() && needs.packer-build.result == 'success'))
     outputs:
