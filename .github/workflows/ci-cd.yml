@@ -348,7 +348,12 @@ jobs:
     # If there are infrastructure changes, we need terraform to succeed
     # If there are no infrastructure changes, we only need lint-and-test to succeed
     if: |
-      always() && github.ref == 'refs/heads/main'
+      always() &&
+      github.ref == 'refs/heads/main' &&
+      (
+        needs.detect-changes.outputs.infrastructure_changes != 'true' ||
+        (needs.detect-changes.outputs.infrastructure_changes == 'true' && needs.terraform.result == 'success')
+      )
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -411,7 +416,7 @@ jobs:
 
           # Set up SSH key
           mkdir -p ~/.ssh
-          bw get notes iron-ssh-private-key > ~/.ssh/id_rsa
+          bw get item iron-ssh | jq -r '.sshKey.privateKey' > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -H ${{ vars.SERVER_IP }} >> ~/.ssh/known_hosts
 
