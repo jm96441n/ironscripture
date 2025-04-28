@@ -76,7 +76,8 @@ resource "digitalocean_project" "ironscripture" {
   resources   = [digitalocean_droplet.app.urn, digitalocean_volume.app.urn]
   depends_on = [
     digitalocean_volume.app,
-    digitalocean_droplet.app
+    digitalocean_droplet.app,
+    digitalocean_domain.default
   ]
 }
 
