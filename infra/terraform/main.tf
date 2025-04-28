@@ -11,12 +11,8 @@ variable "packer_image_id" {
   type        = string
 }
 
-// SSH key fingerprint for ephemeral CI key
-variable "ephemeral_ssh_key_fingerprint" {
-  description = "The fingerprint of the ephemeral SSH key for CI deployment"
-  type        = string
-  default     = ""
-}
+// We're using Ansible to manage SSH keys now, so this variable is no longer needed
+// Keeping it for now to avoid breaking existing state, but it's not used
 
 // SSH private key for remote-exec
 variable "ssh_private_key_path" {
@@ -35,10 +31,9 @@ resource "digitalocean_droplet" "app" {
   name   = "ironscripture-1"
   region = var.region
   size   = "s-1vcpu-1gb"
-  ssh_keys = compact([
-    data.digitalocean_ssh_key.terraform.id,
-    var.ephemeral_ssh_key_fingerprint != "" ? var.ephemeral_ssh_key_fingerprint : null
-  ])
+  ssh_keys = [
+    data.digitalocean_ssh_key.terraform.id
+  ]
 
 
   # Wait for cloud-init to complete
