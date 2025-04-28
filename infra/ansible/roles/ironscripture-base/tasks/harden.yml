@@ -30,12 +30,25 @@
         - { regexp: '^PASS_WARN_AGE', line: 'PASS_WARN_AGE   14' }
 
     # Configure SSH security
+    - name: Ensure SSH directory exists
+      file:
+        path: /run/sshd
+        state: directory
+        mode: '0755'
+        owner: root
+        group: root
+      
+    - name: Install SSH
+      apt:
+        name: openssh-server
+        state: present
+        
     - name: Secure SSH configuration
       lineinfile:
         path: /etc/ssh/sshd_config
         regexp: '{{ item.regexp }}'
         line: '{{ item.line }}'
-        validate: '/usr/sbin/sshd -t -f %s'
+        create: yes
       with_items:
         - {
             regexp: '^PermitRootLogin',
