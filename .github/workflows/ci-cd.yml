@@ -432,7 +432,7 @@ jobs:
           BW_PASSWORD: ${{ secrets.BW_PASSWORD }}
 
       - name: Deploy with Kamal
-        run: kamal deploy
+        run: kamal setup
         env:
           KAMAL_REGISTRY_PASSWORD: ${{ secrets.KAMAL_REGISTRY_PASSWORD }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
