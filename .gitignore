@@ -9,7 +9,7 @@
 
 !Dockerfile
 !Makefile
-!Caddyfile
+!**/**/secrets
 
 /data/
 
