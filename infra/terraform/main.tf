@@ -33,7 +33,7 @@ resource "digitalocean_droplet" "app" {
   region = var.region
   size   = "s-1vcpu-1gb"
   ssh_keys = [
-    data.digitalocean_ssh_key.terraform.id,
+    resource.digitalocean_ssh_key.terraform.fingerprint,
   ]
 
 
