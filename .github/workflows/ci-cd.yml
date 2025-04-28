@@ -106,12 +106,30 @@ jobs:
         with:
           github-token: ${{ secrets.REPO_ADMIN_TOKEN }}
           script: |
-            await github.rest.actions.createRepoVariable({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              name: 'PACKER_IMAGE_ID',
-              value: process.env.IMAGE_ID
-            });
+            try {
+              const existing = await github.rest.actions.getRepoVariable({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: 'PACKER_IMAGE_ID',
+              });
+              
+            await github.rest.actions.updateRepoVariable({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: 'PACKER_IMAGE_ID',
+                value: process.env.IMAGE_ID
+              });
+
+            } catch(err) {
+              await github.rest.actions.createRepoVariable({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: 'PACKER_IMAGE_ID',
+                value: process.env.IMAGE_ID
+              });
+            }
+
+
             console.log('Updated PACKER_IMAGE_ID repository variable to: ' + process.env.IMAGE_ID);
 
       - name: Set Build Status
@@ -253,12 +271,28 @@ jobs:
         with:
           github-token: ${{ secrets.REPO_ADMIN_TOKEN }}
           script: |
-            await github.rest.actions.createRepoVariable({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              name: 'SERVER_IP',
-              value: process.env.VPS_IP
-            });
+            try {
+              const existing = await github.rest.actions.getRepoVariable({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: 'SERVER_IP',
+              });
+              
+            await github.rest.actions.updateRepoVariable({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: 'SERVER_IP',
+                value: process.env.VPS_IP
+              });
+
+            } catch(err) {
+              await github.rest.actions.createRepoVariable({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: 'SERVER_IP',
+                value: process.env.VPS_IP
+              });
+            }
             console.log('Updated SERVER_IP repository variable to: ' + process.env.VPS_IP);
 
   lint-and-test:
@@ -314,7 +348,7 @@ jobs:
     # If there are infrastructure changes, we need terraform to succeed
     # If there are no infrastructure changes, we only need lint-and-test to succeed
     if: |
-      github.ref == 'refs/heads/main'
+      always() && github.ref == 'refs/heads/main'
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
