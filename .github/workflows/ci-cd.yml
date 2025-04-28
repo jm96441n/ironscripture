@@ -432,14 +432,20 @@ jobs:
         id: ssh_setup
         run: |
           # Set up SSH configuration
+          echo "making directory"
           mkdir -p ~/.ssh
+          echo "checking perms"
           ls -la ssh-key/
+          echo "copying key"
           cp ssh-key/id_ed25519 ~/.ssh/id_ed25519
+          echo "changing key perms"
           chmod 600 ~/.ssh/id_ed25519
 
+          echo "keyscan setup"
           # Add server to known hosts with StrictHostKeyChecking disabled
           ssh-keyscan -H ${{ vars.SERVER_IP }} >> ~/.ssh/known_hosts
 
+          echo "setting up ssh config"
           # Create SSH config to use the key and disable strict host key checking
           cat > ~/.ssh/config << EOL
           Host ${{ vars.SERVER_IP }}
@@ -447,6 +453,7 @@ jobs:
             StrictHostKeyChecking accept-new
             User root
           EOL
+          echo "changing config perms"
           chmod 600 ~/.ssh/config
 
       - name: Deploy with Kamal

@@ -46,7 +46,7 @@ env:
 
 ssh:
   # user: app
-  keys: ['~/.ssh/id_rsa']
+  keys: ['~/.ssh/id_ed25519']
 
 accessories:
   collector:
