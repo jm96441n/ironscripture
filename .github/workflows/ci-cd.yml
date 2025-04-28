@@ -125,7 +125,7 @@ jobs:
     if: |
       github.ref == 'refs/heads/main' && (always() &&
       (needs.detect-changes.outputs.terraform_changes == 'true' || inputs.force_infrastructure == true ||
-      (always() && needs.packer-build.result == 'success'))
+      (always() && needs.packer-build.result == 'success')))
     outputs:
       vps_ip: ${{ steps.terraform_output.outputs.vps_ip }}
     steps:
