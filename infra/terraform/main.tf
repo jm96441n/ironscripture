@@ -17,12 +17,6 @@ variable "ssh_private_key" {
   type        = string
 }
 
-// ssh public key
-variable "ssh_public_key" {
-  description = "ssh public key"
-  type        = string
-}
-
 data "digitalocean_image" "base_image" {
   id = var.packer_image_id
 }
@@ -33,7 +27,7 @@ resource "digitalocean_droplet" "app" {
   region = var.region
   size   = "s-1vcpu-1gb"
   ssh_keys = [
-    resource.digitalocean_ssh_key.terraform.fingerprint,
+    data.digitalocean_ssh_key.terraform.id,
   ]
 
 
@@ -51,9 +45,8 @@ resource "digitalocean_droplet" "app" {
   }
 }
 
-resource "digitalocean_ssh_key" "terraform" {
-  name       = "ssh-key"
-  public_key = var.ssh_public_key
+data "digitalocean_ssh_key" "terraform" {
+  name = "iron-ssh"
 }
 
 resource "digitalocean_domain" "default" {
