@@ -1,4 +1,5 @@
-name: Application Pipeline
+# This file is deprecated and replaced by the combined ci-cd.yml workflow
+name: Deprecated Application Pipeline
 
 on:
   push:
@@ -23,6 +24,9 @@ jobs:
         with:
           go-version: '1.24'
           cache: true
+
+      - name: Build Assets
+        run: make build-assets
 
       - name: Verify dependencies
         run: go mod verify
@@ -101,3 +105,4 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
           SERVER_IP: ${{ vars.SERVER_IP }}
+

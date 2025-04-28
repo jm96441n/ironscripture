@@ -1,4 +1,5 @@
-name: Infrastructure Pipeline
+# This file is deprecated and replaced by the combined ci-cd.yml workflow
+name: Deprecated Infrastructure Pipeline
 
 on:
   workflow_dispatch:
