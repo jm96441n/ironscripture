@@ -375,11 +375,7 @@ jobs:
           fi
           sudo apt-get install -y snapd
 
-          if [ "${{ steps.snap-deploy-cache.outputs.cache-hit }}" != "true" ]; then
-            sudo snap install bw
-          else
-            echo "Using cached Bitwarden CLI"
-          fi
+          sudo snap install bw
 
       - name: Get SSH Key from Bitwarden
         run: |
