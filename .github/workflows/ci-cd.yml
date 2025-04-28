@@ -47,9 +47,9 @@ jobs:
     outputs:
       image_id: ${{ steps.extract_image_id.outputs.image_id }}
       built_new_image: ${{ steps.build_status.outputs.built_new_image }}
-    # if: |
-    # github.ref == 'refs/heads/main' &&
-    # (needs.detect-changes.outputs.packer_changes == 'true' || inputs.force_infrastructure == true)
+    if: |
+      github.ref == 'refs/heads/main' &&
+      (needs.detect-changes.outputs.packer_changes == 'true' || inputs.force_infrastructure == true)
     steps:
       - name: Checkout code
         uses: actions/checkout@v4

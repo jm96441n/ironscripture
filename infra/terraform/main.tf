@@ -51,7 +51,7 @@ resource "digitalocean_droplet" "app" {
   }
 }
 
-data "digitalocean_ssh_key" "terraform" {
+resource "digitalocean_ssh_key" "terraform" {
   name       = "ssh-key"
   public_key = var.ssh_public_key
 }

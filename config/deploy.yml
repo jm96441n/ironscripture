@@ -51,7 +51,7 @@ ssh:
 accessories:
   collector:
     image: otel/opentelemetry-collector-contrib:0.118.0
-    host: 162.243.234.100
+    host: <%= ENV["SERVER_IP"] %>
     env:
       secret:
         - HONEYCOMB_API_KEY
