@@ -11,6 +11,19 @@ variable "packer_image_id" {
   type        = string
 }
 
+// SSH key fingerprint for ephemeral CI key
+variable "ephemeral_ssh_key_fingerprint" {
+  description = "The fingerprint of the ephemeral SSH key for CI deployment"
+  type        = string
+  default     = ""
+}
+
+// SSH private key for remote-exec
+variable "ssh_private_key_path" {
+  description = "Path to the SSH private key for remote-exec"
+  type        = string
+  default     = "~/.ssh/id_ed25519"
+}
 
 
 data "digitalocean_image" "base_image" {
@@ -22,9 +35,10 @@ resource "digitalocean_droplet" "app" {
   name   = "ironscripture-1"
   region = var.region
   size   = "s-1vcpu-1gb"
-  ssh_keys = [
+  ssh_keys = compact([
     data.digitalocean_ssh_key.terraform.id,
-  ]
+    var.ephemeral_ssh_key_fingerprint != "" ? var.ephemeral_ssh_key_fingerprint : null
+  ])
 
 
   # Wait for cloud-init to complete
@@ -35,7 +49,7 @@ resource "digitalocean_droplet" "app" {
       type        = "ssh"
       host        = self.ipv4_address
       user        = "root"
-      private_key = file("~/.ssh/id_rsa")
+      private_key = file(var.ssh_private_key_path)
       timeout     = "2m"
     }
   }

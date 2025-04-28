@@ -19,7 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       packer_changes: ${{ steps.filter.outputs.packer }}
-      terraform_changes: ${{ steps.filter.outputs.terraform }}
       infrastructure_changes: ${{ steps.filter.outputs.infrastructure }}
     steps:
       - name: Checkout code
@@ -35,8 +34,6 @@ jobs:
             packer:
               - 'infra/packer/**'
               - 'infra/ansible/**'
-            terraform:
-              - 'infra/terraform/**'
             infrastructure:
               - 'infra/**'
 
@@ -136,67 +133,90 @@ jobs:
         id: build_status
         run: echo "built_new_image=true" >> $GITHUB_OUTPUT
 
-  terraform:
-    name: Provision Terraform
+  generate-ssh-key:
+    name: Generate SSH Key
     runs-on: ubuntu-latest
     needs: [detect-changes, packer-build]
     if: |
-      github.ref == 'refs/heads/main' && (always() &&
-      (needs.detect-changes.outputs.terraform_changes == 'true' || inputs.force_infrastructure == true ||
-      (always() && needs.packer-build.result == 'success')))
+      github.ref == 'refs/heads/main' && 
+      (needs.packer-build.result == 'success' || needs.packer-build.result == 'skipped')
+    outputs:
+      ssh_key_fingerprint: ${{ steps.ssh_setup.outputs.ssh_key_fingerprint }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.11.4'
+          terraform_wrapper: false
+
+      - name: Generate Ephemeral SSH Key
+        id: ssh_setup
+        run: |
+          # Initialize and apply Terraform for ephemeral SSH key
+          cd infra/terraform-ssh-ci
+
+          terraform init \
+            -backend-config="access_key=${{ secrets.AWS_ACCESS_KEY_ID }}" \
+            -backend-config="secret_key=${{ secrets.AWS_SECRET_ACCESS_KEY }}"
+            
+          terraform apply -auto-approve
+
+          # Get the SSH key fingerprint for use in the Terraform step
+          SSH_KEY_FINGERPRINT=$(terraform output -raw ssh_key_fingerprint)
+          echo "ssh_key_fingerprint=${SSH_KEY_FINGERPRINT}" >> $GITHUB_OUTPUT
+          echo "Ephemeral SSH key generated with fingerprint: ${SSH_KEY_FINGERPRINT}"
+
+          # Copy the key to a well-known location for the next jobs
+          mkdir -p ~/.ssh
+          cp $(terraform output -raw private_key_path) ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+
+          # Upload as an artifact for the deploy job
+          mkdir -p ssh-key
+          cp ~/.ssh/id_ed25519 ssh-key/
+
+        env:
+          TF_VAR_do_token: ${{ secrets.DO_TOKEN }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+      - name: Upload SSH key as artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: ssh-key
+          path: ssh-key/
+          retention-days: 1
+
+  terraform:
+    name: Provision Terraform
+    runs-on: ubuntu-latest
+    needs: [detect-changes, packer-build, generate-ssh-key]
+    if: |
+      github.ref == 'refs/heads/main' && 
+      needs.generate-ssh-key.result == 'success'
     outputs:
       vps_ip: ${{ steps.terraform_output.outputs.vps_ip }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Cache apt packages
-      - name: Cache apt packages for Terraform
-        uses: actions/cache@v3
-        id: apt-tf-cache
+      # Download the SSH key generated in the previous job
+      - name: Download SSH key
+        uses: actions/download-artifact@v3
         with:
-          path: /var/cache/apt/archives
-          key: ${{ runner.os }}-apt-tf-${{ hashFiles('**/terraform-apt-packages.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-apt-tf-
+          name: ssh-key
+          path: ssh-key
 
-      # Cache snap packages
-      - name: Cache snap packages
-        uses: actions/cache@v3
-        id: snap-cache
-        with:
-          path: ~/snap
-          key: ${{ runner.os }}-snap-${{ hashFiles('**/snap-packages.txt') }}
-
-      - name: Install JQ via apt and Bitwarden CLI via Snap
+      # Set up SSH key for use with Terraform
+      - name: Setup SSH
         run: |
-          echo "snapd jq" > terraform-apt-packages.txt
-
-          if [ "${{ steps.apt-tf-cache.outputs.cache-hit }}" != "true" ]; then
-            sudo apt-get update
-          fi
-          sudo apt-get install -y snapd jq
-
-          sudo snap install bw
-
-      - name: Fetch SSH Keys from Bitwarden
-        run: |
-          # Login to Bitwarden
-          bw config server https://vault.bitwarden.com
-          bw login --apikey
-
-          # Unlock the vault
-          export BW_SESSION="$(bw unlock --passwordenv BW_PASSWORD --raw)"
-
-          # Set up SSH key
           mkdir -p ~/.ssh
-          bw get item iron-ssh | jq -r '.sshKey.privateKey' > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
-          bw logout
-        env:
-          BW_CLIENTID: ${{ secrets.BW_CLIENTID }}
-          BW_CLIENTSECRET: ${{ secrets.BW_CLIENTSECRET }}
-          BW_PASSWORD: ${{ secrets.BW_PASSWORD }}
+          cp ssh-key/id_ed25519 ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H github.com >> ~/.ssh/known_hosts
 
       # Cache Terraform plugins and modules
       - name: Cache Terraform
@@ -238,7 +258,8 @@ jobs:
         env:
           TF_VAR_do_token: ${{ secrets.DO_TOKEN }}
           TF_VAR_packer_image_id: ${{ vars.PACKER_IMAGE_ID }}
-          TF_VAR_ssh_private_key: ${{ env.TF_VAR_ssh_private_key }}
+          TF_VAR_ephemeral_ssh_key_fingerprint: ${{ needs.generate-ssh-key.outputs.ssh_key_fingerprint }}
+          TF_VAR_ssh_private_key_path: '~/.ssh/id_ed25519'
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
@@ -248,9 +269,11 @@ jobs:
         env:
           TF_VAR_do_token: ${{ secrets.DO_TOKEN }}
           TF_VAR_packer_image_id: ${{ vars.PACKER_IMAGE_ID }}
+          TF_VAR_ephemeral_ssh_key_fingerprint: ${{ needs.generate-ssh-key.outputs.ssh_key_fingerprint }}
+          TF_VAR_ssh_private_key_path: '~/.ssh/id_ed25519'
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          GIT_SSH_COMMAND: 'ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no'
+          GIT_SSH_COMMAND: 'ssh -i ~/.ssh/id_ed25519 -o StrictHostKeyChecking=no'
 
       - name: Extract Terraform Outputs
         id: terraform_output
@@ -260,7 +283,8 @@ jobs:
         env:
           TF_VAR_do_token: ${{ secrets.DO_TOKEN }}
           TF_VAR_packer_image_id: ${{ vars.PACKER_IMAGE_ID }}
-          TF_VAR_ssh_private_key: ${{ env.TF_VAR_ssh_private_key }}
+          TF_VAR_ephemeral_ssh_key_fingerprint: ${{ needs.generate-ssh-key.outputs.ssh_key_fingerprint }}
+          TF_VAR_ssh_private_key_path: '~/.ssh/id_ed25519'
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
@@ -298,13 +322,13 @@ jobs:
   lint-and-test:
     name: Lint and Test
     runs-on: ubuntu-latest
-    needs: [detect-changes]
+    needs: [detect-changes, terraform]
     # If this is a PR, or if there are no infrastructure changes, run this job immediately
     # Otherwise, wait for terraform to complete
     if: |
       github.event_name == 'pull_request' || 
       needs.detect-changes.outputs.infrastructure_changes != 'true' ||
-      (needs.detect-changes.outputs.infrastructure_changes == 'true' && !cancelled())
+      (needs.detect-changes.outputs.infrastructure_changes == 'true' && needs.terraform.result == 'true')
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -398,38 +422,33 @@ jobs:
           path: ~/snap
           key: ${{ runner.os }}-snap-deploy-${{ hashFiles('**/deploy-snap-packages.txt') }}
 
-      - name: Install Bitwarden CLI via Snap
+      # Download SSH key artifact from earlier job
+      - name: Download SSH key
+        uses: actions/download-artifact@v3
+        with:
+          name: ssh-key
+          path: ssh-key
+
+      # Set up SSH for deployment
+      - name: Setup SSH for Deployment
+        id: ssh_setup
         run: |
-          echo "snapd" > deploy-apt-packages.txt
-
-          if [ "${{ steps.apt-deploy-cache.outputs.cache-hit }}" != "true" ]; then
-            sudo apt-get update
-          fi
-          sudo apt-get install -y snapd
-
-          sudo snap install bw
-
-      - name: Get SSH Key from Bitwarden
-        run: |
-          # Login to Bitwarden
-          bw config server https://vault.bitwarden.com
-          bw login --apikey
-          # Unlock the vault
-          export BW_SESSION="$(bw unlock --passwordenv BW_PASSWORD --raw)"
-
-          # Set up SSH key
+          # Set up SSH configuration
           mkdir -p ~/.ssh
+          cp ssh-key/id_ed25519 ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
 
-          bw get item iron-ssh | jq -r '.sshKey.privateKey' > ~/.ssh/id_rsa
-          chmod 600 ~/.ssh/id_rsa
+          # Add server to known hosts with StrictHostKeyChecking disabled
           ssh-keyscan -H ${{ vars.SERVER_IP }} >> ~/.ssh/known_hosts
 
-          # Logout from Bitwarden
-          bw logout
-        env:
-          BW_CLIENTID: ${{ secrets.BW_CLIENTID }}
-          BW_CLIENTSECRET: ${{ secrets.BW_CLIENTSECRET }}
-          BW_PASSWORD: ${{ secrets.BW_PASSWORD }}
+          # Create SSH config to use the key and disable strict host key checking
+          cat > ~/.ssh/config << EOL
+          Host ${{ vars.SERVER_IP }}
+            IdentityFile ~/.ssh/id_ed25519
+            StrictHostKeyChecking accept-new
+            User root
+          EOL
+          chmod 600 ~/.ssh/config
 
       - name: Deploy with Kamal
         run: kamal setup
@@ -438,3 +457,71 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
           SERVER_IP: ${{ vars.SERVER_IP }}
+
+  cleanup:
+    name: Cleanup Ephemeral Resources
+    runs-on: ubuntu-latest
+    needs: [deploy, generate-ssh-key, terraform]
+    if: always()
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Download the SSH key for Terraform operations
+      - name: Download SSH key
+        uses: actions/download-artifact@v3
+        with:
+          name: ssh-key
+          path: ssh-key
+
+      # Set up SSH for Terraform operations
+      - name: Setup SSH
+        run: |
+          mkdir -p ~/.ssh
+          cp ssh-key/id_ed25519 ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H github.com >> ~/.ssh/known_hosts
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.11.4'
+          terraform_wrapper: false
+
+      # First update the main Terraform to remove the ephemeral key from the droplet
+      - name: Remove Key from Droplet
+        run: |
+          cd infra/terraform
+
+          terraform init \
+            -backend-config="access_key=${{ secrets.AWS_ACCESS_KEY_ID }}" \
+            -backend-config="secret_key=${{ secrets.AWS_SECRET_ACCESS_KEY }}"
+            
+          # Apply with empty ephemeral key fingerprint to remove it from the droplet
+          terraform apply -auto-approve \
+            -var="do_token=${{ secrets.DO_TOKEN }}" \
+            -var="packer_image_id=${{ vars.PACKER_IMAGE_ID }}" \
+            -var="ephemeral_ssh_key_fingerprint=" \
+            -var="ssh_private_key_path=~/.ssh/id_ed25519"
+            
+          echo "Ephemeral SSH key removed from droplet configuration"
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+
+      # Then destroy the SSH key in DigitalOcean
+      - name: Remove Ephemeral SSH Key from DigitalOcean
+        run: |
+          cd infra/terraform-ssh-ci
+
+          terraform init \
+            -backend-config="access_key=${{ secrets.AWS_ACCESS_KEY_ID }}" \
+            -backend-config="secret_key=${{ secrets.AWS_SECRET_ACCESS_KEY }}"
+            
+          terraform destroy -auto-approve
+
+          echo "Ephemeral SSH key removed from DigitalOcean"
+        env:
+          TF_VAR_do_token: ${{ secrets.DO_TOKEN }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
