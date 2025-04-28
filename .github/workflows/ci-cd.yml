@@ -176,11 +176,9 @@ jobs:
 
           # Fetch SSH keys from Bitwarden
           echo "$(bw get item iron-ssh | jq '.sshKey.privateKey')" > ssh_private_key
-          echo "$(bw get item iron-ssh | jq '.sshKey.publicKey')" > ssh_public_key
 
           # Set as environment variables for Terraform
           echo "TF_VAR_ssh_private_key=$(cat ssh_private_key)" >> $GITHUB_ENV
-          echo "TF_VAR_ssh_public_key=$(cat ssh_public_key)" >> $GITHUB_ENV
 
           # Logout from Bitwarden
           bw logout
@@ -227,6 +225,7 @@ jobs:
         env:
           TF_VAR_do_token: ${{ secrets.DO_TOKEN }}
           TF_VAR_packer_image_id: ${{ vars.PACKER_IMAGE_ID }}
+          TF_VAR_ssh_private_key: ${{ env.TF_VAR_ssh_private_key }}
 
       - name: Terraform Apply
         run: terraform apply -auto-approve tfplan
@@ -234,6 +233,7 @@ jobs:
         env:
           TF_VAR_do_token: ${{ secrets.DO_TOKEN }}
           TF_VAR_packer_image_id: ${{ vars.PACKER_IMAGE_ID }}
+          TF_VAR_ssh_private_key: ${{ env.TF_VAR_ssh_private_key }}
 
       - name: Extract Terraform Outputs
         id: terraform_output
@@ -243,6 +243,7 @@ jobs:
         env:
           TF_VAR_do_token: ${{ secrets.DO_TOKEN }}
           TF_VAR_packer_image_id: ${{ vars.PACKER_IMAGE_ID }}
+          TF_VAR_ssh_private_key: ${{ env.TF_VAR_ssh_private_key }}
 
       - name: Update Repository Variable
         uses: actions/github-script@v7
