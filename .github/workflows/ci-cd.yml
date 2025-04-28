@@ -364,6 +364,9 @@ jobs:
           ruby-version: '3.3'
           bundler-cache: true
 
+      - name: Set up Docker
+        uses: docker/setup-docker-action@v4
+
       # Cache Ruby gems
       - name: Cache Ruby gems
         uses: actions/cache@v3
