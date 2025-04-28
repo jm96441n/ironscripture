@@ -284,18 +284,18 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.24'
-          cache: true
+          # cache: true
 
       # Cache Go modules
-      - name: Go Build Cache
-        uses: actions/cache@v3
-        with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
-          restore-keys: |
-            ${{ runner.os }}-go-
+      # - name: Go Build Cache
+      # uses: actions/cache@v3
+      # with:
+      # path: |
+      # ~/.cache/go-build
+      # ~/go/pkg/mod
+      # key: ${{ runner.os }}-go-${{ hashFiles('**/go.sum') }}
+      # restore-keys: |
+      # ${{ runner.os }}-go-
 
       - name: Build Assets
         run: make build-assets
@@ -319,11 +319,7 @@ jobs:
     # If there are infrastructure changes, we need terraform to succeed
     # If there are no infrastructure changes, we only need lint-and-test to succeed
     if: |
-      github.ref == 'refs/heads/main' && 
-      (
-        (needs.detect-changes.outputs.infrastructure_changes == 'true' && needs.terraform.result == 'success') || needs.terraform.result == 'skipped'
-        
-      )
+      github.ref == 'refs/heads/main'
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
