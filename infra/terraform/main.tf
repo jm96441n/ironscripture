@@ -11,11 +11,7 @@ variable "packer_image_id" {
   type        = string
 }
 
-// ssh private key
-variable "ssh_private_key" {
-  description = "ssh private key"
-  type        = string
-}
+
 
 data "digitalocean_image" "base_image" {
   id = var.packer_image_id
@@ -23,7 +19,7 @@ data "digitalocean_image" "base_image" {
 
 resource "digitalocean_droplet" "app" {
   image  = data.digitalocean_image.base_image.id
-  name   = "web-1"
+  name   = "ironscripture-1"
   region = var.region
   size   = "s-1vcpu-1gb"
   ssh_keys = [
@@ -39,7 +35,7 @@ resource "digitalocean_droplet" "app" {
       type        = "ssh"
       host        = self.ipv4_address
       user        = "root"
-      private_key = var.ssh_private_key
+      private_key = file("~/.ssh/id_rsa")
       timeout     = "2m"
     }
   }

@@ -171,6 +171,15 @@ jobs:
           # Login to Bitwarden
           bw config server https://vault.bitwarden.com
           bw login --apikey
+
+          # Unlock the vault
+          export BW_SESSION="$(bw unlock --passwordenv BW_PASSWORD --raw)"
+
+          # Set up SSH key
+          mkdir -p ~/.ssh
+          bw get item iron-ssh | jq '.sshKey.privateKey' > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          bw logout
         env:
           BW_CLIENTID: ${{ secrets.BW_CLIENTID }}
           BW_CLIENTSECRET: ${{ secrets.BW_CLIENTSECRET }}
@@ -221,25 +230,14 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
       - name: Terraform Apply
-        run: |
-          # Unlock the vault
-          export BW_SESSION="$(bw unlock --passwordenv BW_PASSWORD --raw)"
-
-          # Fetch SSH keys from Bitwarden
-          echo "$(bw get item iron-ssh | jq '.sshKey.privateKey')" > ssh_private_key
-
-          # Set as environment variables for Terraform
-          echo "TF_VAR_ssh_private_key=$(cat ssh_private_key)" >> $GITHUB_ENV
-
-          terraform apply -auto-approve tfplan
-          bw logout
+        run: terraform apply -auto-approve tfplan
         working-directory: infra/terraform
         env:
           TF_VAR_do_token: ${{ secrets.DO_TOKEN }}
           TF_VAR_packer_image_id: ${{ vars.PACKER_IMAGE_ID }}
-          BW_PASSWORD: ${{ secrets.BW_PASSWORD }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          GIT_SSH_COMMAND: 'ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no'
 
       - name: Extract Terraform Outputs
         id: terraform_output
