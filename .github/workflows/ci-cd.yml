@@ -321,8 +321,8 @@ jobs:
     if: |
       github.ref == 'refs/heads/main' && 
       (
-        (needs.detect-changes.outputs.infrastructure_changes == 'true' && needs.terraform.result == 'success') || 
-        needs.detect-changes.outputs.infrastructure_changes != 'true'
+        (needs.detect-changes.outputs.infrastructure_changes == 'true' && needs.terraform.result == 'success') || needs.terraform.result == 'skipped'
+        
       )
     steps:
       - name: Checkout code
@@ -368,7 +368,6 @@ jobs:
       - name: Install Bitwarden CLI via Snap
         run: |
           echo "snapd" > deploy-apt-packages.txt
-          echo "bw" > deploy-snap-packages.txt
 
           if [ "${{ steps.apt-deploy-cache.outputs.cache-hit }}" != "true" ]; then
             sudo apt-get update
