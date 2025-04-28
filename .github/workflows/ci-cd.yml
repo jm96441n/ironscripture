@@ -153,18 +153,13 @@ jobs:
       - name: Install JQ via apt and Bitwarden CLI via Snap
         run: |
           echo "snapd jq" > terraform-apt-packages.txt
-          echo "bw" > snap-packages.txt
 
           if [ "${{ steps.apt-tf-cache.outputs.cache-hit }}" != "true" ]; then
             sudo apt-get update
           fi
           sudo apt-get install -y snapd jq
 
-          if [ "${{ steps.snap-cache.outputs.cache-hit }}" != "true" ]; then
-            sudo snap install bw
-          else
-            echo "Using cached Bitwarden CLI"
-          fi
+          sudo snap install bw
 
       - name: Fetch SSH Keys from Bitwarden
         run: |
