@@ -142,7 +142,7 @@ jobs:
     needs: [detect-changes, packer-build]
     if: |
       github.ref == 'refs/heads/main' &&
-      (needs.detect-changes.outputs.terraform_changes == 'true' || inputs.force_infrastructure == true) &&
+      (always() && (needs.detect-changes.outputs.terraform_changes == 'true' || inputs.force_infrastructure == true)) &&
       (needs.packer-build.result == 'succcess' || needs.packer-build.result == 'skipped')
     outputs:
       vps_ip: ${{ steps.terraform_output.outputs.vps_ip }}
