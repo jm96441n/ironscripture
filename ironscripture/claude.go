@@ -12,8 +12,8 @@ type ClaudeClient struct {
 	logger *slog.Logger
 }
 
-func NewClaudeClient(logger *slog.Logger) *ClaudeClient {
-	return &ClaudeClient{
+func NewClaudeClient(logger *slog.Logger) ClaudeClient {
+	return ClaudeClient{
 		logger: logger,
 		client: anthropic.NewClient(), // we can rely on the ANTHROPIC_API_KEY env var
 	}
