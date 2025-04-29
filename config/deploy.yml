@@ -32,6 +32,8 @@ registry:
   password:
     - KAMAL_REGISTRY_PASSWORD
 
+volumes:
+  - ./$PWD/data:/home/myuser/app
 # Configure builder setup.
 builder:
   arch: amd64

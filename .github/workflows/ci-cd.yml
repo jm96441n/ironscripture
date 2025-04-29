@@ -146,6 +146,7 @@ jobs:
       (needs.packer-build.result == 'succcess' || needs.packer-build.result == 'skipped')
     outputs:
       vps_ip: ${{ steps.terraform_output.outputs.vps_ip }}
+      ip_changed: ${{ steps.terraform_output.outputs.ip_changed }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -216,7 +217,22 @@ jobs:
       - name: Extract Terraform Outputs
         id: terraform_output
         run: |
-          echo "vps_ip=$(terraform output -raw vps_ip)" >> $GITHUB_OUTPUT
+          # Get current VPS IP from Terraform
+          VPS_IP=$(terraform output -raw vps_ip)
+          echo "vps_ip=${VPS_IP}" >> $GITHUB_OUTPUT
+
+          # Check if IP has changed from the repository variable
+          REPO_IP="${{ vars.SERVER_IP }}"
+
+          if [ -z "$REPO_IP" ] || [ "$VPS_IP" != "$REPO_IP" ]; then
+            # IP is either new or different
+            echo "ip_changed=true" >> $GITHUB_OUTPUT
+            echo "IP has changed or is new: $VPS_IP (was: $REPO_IP)"
+          else
+            # IP is the same
+            echo "ip_changed=false" >> $GITHUB_OUTPUT
+            echo "IP is unchanged: $VPS_IP"
+          fi
         working-directory: infra/terraform
         env:
           TF_VAR_do_token: ${{ secrets.DO_TOKEN }}
@@ -396,7 +412,15 @@ jobs:
             ${{ runner.os }}-apt-deploy-
 
       - name: Deploy with Kamal
-        run: kamal deploy
+        run: |
+          # Determine if we need setup or just deploy
+          if [ "${{ needs.terraform.result }}" != "skipped" ] && [ "${{ needs.terraform.outputs.ip_changed }}" == "true" ]; then
+            echo "Server IP has changed or new server was provisioned, running Kamal setup"
+            kamal setup
+          else
+            echo "Server is unchanged, running normal deployment"
+            kamal deploy
+          fi
         env:
           KAMAL_REGISTRY_PASSWORD: ${{ secrets.KAMAL_REGISTRY_PASSWORD }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
