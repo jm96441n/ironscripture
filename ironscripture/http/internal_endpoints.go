@@ -22,7 +22,7 @@ func (a App) InternalRoutes() http.Handler {
 	return router
 }
 
-const prompt = "Can you write me a verse from the swoley Bible a religious text about being a meathead at the gym?"
+const prompt = "Can you write me a verse from the Iron Scriptures a religious text about being a meathead at the gym? It should include the chapter and verse number as well as the verse text."
 
 func (a App) genHandler(w http.ResponseWriter, r *http.Request) {
 	logger := a.logger.With("handler", "genHandler")

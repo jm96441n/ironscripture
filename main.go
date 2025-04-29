@@ -114,7 +114,7 @@ func main() {
 
 	client := ironscripture.NewClaudeClient(logger)
 
-	seedPastData(logger, db, client)
+	go seedPastData(logger, db, client)
 
 	a, err := srv.NewApp(logger, db, client, ui.TemplateFS)
 	if err != nil {
@@ -162,7 +162,7 @@ func main() {
 	os.Exit(1)
 }
 
-const prompt = "Can you write me a verse from the swoley Bible a religious text about being a meathead at the gym?"
+const prompt = "Can you write me a verse from the Iron Scriptures a religious text about being a meathead at the gym? It should include the chapter and verse number as well as the verse text."
 
 func seedPastData(logger *slog.Logger, db store.DB, client ironscripture.ClaudeClient) {
 	for day := range 60 {
