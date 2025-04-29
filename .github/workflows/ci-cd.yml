@@ -275,6 +275,8 @@ jobs:
           cp ~/.ssh/id_ed25519 /tmp/ssh-keys/id_ed25519
           cp ~/.ssh/id_ed25519.pub /tmp/ssh-keys/id_ed25519.pub
 
+          chmod 600 ~/.ssh/id_ed25519
+
           echo "Private key path: ~/.ssh/id_ed25519"
           echo "Public key path: ~/.ssh/id_ed25519.pub"
 
@@ -288,12 +290,6 @@ jobs:
           # Install ansible
           sudo apt-get update
           sudo apt-get install -y ansible
-
-          # Set up SSH key files
-          mkdir -p ~/.ssh
-          cp ssh-key/id_ed25519 ~/.ssh/id_ed25519
-          cp ssh-key/id_ed25519.pub ~/.ssh/id_ed25519.pub
-          chmod 600 ~/.ssh/id_ed25519
 
           # Setup server key for initial access
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/server_key
