@@ -396,7 +396,7 @@ jobs:
             ${{ runner.os }}-apt-deploy-
 
       - name: Deploy with Kamal
-        run: kamal setup
+        run: kamal deploy
         env:
           KAMAL_REGISTRY_PASSWORD: ${{ secrets.KAMAL_REGISTRY_PASSWORD }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
