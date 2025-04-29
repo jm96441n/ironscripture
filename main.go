@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 	"runtime/debug"
 	"time"
 
@@ -78,13 +79,19 @@ func main() {
 	logger = telemetry.Logger()
 	logger.Info("successfully setup otel")
 
-	err = os.MkdirAll("/home/myuser/app/data", 0755)
+	cwd, err := os.Getwd()
+	if err != nil {
+		logger.ErrorContext(ctx, "Error getting current working directory", slog.Any("err", err))
+		os.Exit(1)
+	}
+
+	err = os.MkdirAll(filepath.Join(cwd, "/data"), 0755)
 	if err != nil {
 		logger.ErrorContext(ctx, "Error creating data directory", slog.Any("err", err))
 		os.Exit(1)
 	}
 
-	db, err := store.NewDB(ctx, logger, "/home/myuser/app/data/ironscripture.db")
+	db, err := store.NewDB(ctx, logger, filepath.Join(cwd, "/data/ironscripture.db"))
 	if err != nil {
 		logger.ErrorContext(ctx, "Error creating db", slog.Any("err", err))
 		os.Exit(1)

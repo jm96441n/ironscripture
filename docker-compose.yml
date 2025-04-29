@@ -2,7 +2,7 @@ services:
   app:
     build:
       context: .
-      target: dev
+      target: prod
     ports:
       - '4000:4000'
       - '4004:4004'
@@ -10,7 +10,7 @@ services:
       - COLLECTOR_ENDPOINT=collector:4317
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
     volumes:
-      - .:/home/myuser/app
+      - .:/appdata
     networks:
       - app-network
 
