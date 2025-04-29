@@ -24,11 +24,11 @@ WORKDIR /home/myuser/app
 COPY . .
 RUN chown -R myuser:myuser .
 USER myuser
-RUN go mod download && make build-assets && go build -o /go/bin/app ./
+RUN go mod download && make build-assets && CGO_ENABLED=0 go build -o /go/bin/app ./
 
 FROM gcr.io/distroless/static-debian12:nonroot AS prod
 COPY --from=builder /etc/passwd /etc/passwd
 COPY --from=builder /etc/group /etc/group
 USER myuser
-COPY --from=builder /go/bin/app /
+COPY --from=builder /go/bin/app /app
 CMD ["/app"]
