@@ -374,9 +374,6 @@ jobs:
           ruby-version: '3.3'
           bundler-cache: true
 
-      - name: Set up Docker
-        uses: docker/setup-docker-action@v4
-
       # Cache Ruby gems
       - name: Cache Ruby gems
         uses: actions/cache@v3
@@ -399,14 +396,6 @@ jobs:
           key: ${{ runner.os }}-apt-deploy-${{ hashFiles('**/deploy-apt-packages.txt') }}
           restore-keys: |
             ${{ runner.os }}-apt-deploy-
-
-      # Cache snap packages
-      - name: Cache snap packages for Deploy
-        uses: actions/cache@v3
-        id: snap-deploy-cache
-        with:
-          path: ~/snap
-          key: ${{ runner.os }}-snap-deploy-${{ hashFiles('**/deploy-snap-packages.txt') }}
 
       # Download SSH key artifact from earlier job
       - name: Download SSH key
