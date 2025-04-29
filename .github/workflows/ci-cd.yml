@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       packer_changes: ${{ steps.filter.outputs.packer }}
+      terraform_changes: ${{ steps.filter.outputs.terraform }}
       infrastructure_changes: ${{ steps.filter.outputs.infrastructure }}
     steps:
       - name: Checkout code
@@ -34,6 +35,8 @@ jobs:
             packer:
               - 'infra/packer/**'
               - 'infra/ansible/roles/ironscripture-base/**'
+            terraform:
+              - 'infra/terraform/**'
             infrastructure:
               - 'infra/**'
 
@@ -138,9 +141,9 @@ jobs:
     runs-on: ubuntu-latest
     needs: [detect-changes, packer-build]
     if: |
-      github.ref == 'refs/heads/main' && always() &&
-      (needs.packer-build.result == 'success' || needs.packer-build.result == 'skipped')
-
+      github.ref == 'refs/heads/main' &&
+      (needs.detect-changes.outputs.terraform_changes == 'true' || inputs.force_infrastructure == true) &&
+      (needs.packer-build.result == 'succcess' || needs.packer-build.result == 'skipped')
     outputs:
       vps_ip: ${{ steps.terraform_output.outputs.vps_ip }}
     steps:
@@ -254,12 +257,12 @@ jobs:
             console.log('Updated SERVER_IP repository variable to: ' + process.env.VPS_IP);
 
   generate-ssh-key:
-    name: Generate SSH Key
+    name: Generate Ephemeral SSH Key
     runs-on: ubuntu-latest
     needs: [detect-changes, terraform]
     if: |
       github.ref == 'refs/heads/main' && always() &&
-      (needs.terraform.result == 'success')
+      (needs.terraform.result == 'success' || needs.terraform.result == 'skipped')
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -284,7 +287,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ansible
 
-      - name: Setup SSH with Ansible
+      - name: Setup SSH Access with Ansible
         id: ssh_setup
         run: |
           # Install ansible
@@ -316,10 +319,8 @@ jobs:
     name: Lint and Test
     runs-on: ubuntu-latest
     needs: [detect-changes, generate-ssh-key]
-    # If this is a PR, or if there are no infrastructure changes, run this job immediately
-    # Otherwise, wait for terraform to complete
     if: |
-      github.event_name == 'pull_request' || always() && needs.generate-ssh-key.result == 'true'
+      always() && github.ref == 'refs/heads/main' && needs.generate-ssh-key.result == 'true'
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -360,8 +361,6 @@ jobs:
     name: Deploy to Production
     runs-on: ubuntu-latest
     needs: [lint-and-test]
-    # If there are infrastructure changes, we need terraform to succeed
-    # If there are no infrastructure changes, we only need lint-and-test to succeed
     if: |
       always() &&
       github.ref == 'refs/heads/main' && needs.lint-and-test.result == 'success'
