@@ -4,7 +4,7 @@ After=network.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/curl -X POST http://localhost:4004/gen
+ExecStart=/usr/bin/nats pub ironscripture.verses.generate ""
 User=ironscripture
 Group=ironscripture
 

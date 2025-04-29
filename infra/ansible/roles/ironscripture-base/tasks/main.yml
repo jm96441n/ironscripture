@@ -7,3 +7,6 @@
 
 - name: configure daily verse generation
   include_tasks: 'daily_verse.yml'
+  
+- name: install developer tools
+  include_tasks: 'dev_tools.yml'

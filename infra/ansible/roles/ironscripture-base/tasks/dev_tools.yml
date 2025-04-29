@@ -1,0 +1,21 @@
+---
+- name: Install developer tools
+  block:
+    - name: Install NATS CLI
+      block:
+        - name: Download NATS CLI deb package
+          get_url:
+            url: https://github.com/nats-io/natscli/releases/download/v0.2.2/nats-0.2.2-amd64.deb
+            dest: /tmp/nats.deb
+            mode: '0644'
+
+        - name: Install NATS CLI deb package
+          apt:
+            deb: /tmp/nats.deb
+            state: present
+
+        - name: Remove temporary deb file
+          file:
+            path: /tmp/nats.deb
+            state: absent
+

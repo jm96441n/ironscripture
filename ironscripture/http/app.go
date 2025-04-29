@@ -16,10 +16,6 @@ import (
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
-type claude interface {
-	GetClaudeResponse(ctx context.Context, prompt string) (string, error)
-}
-
 type verseStore interface {
 	CreateVerse(ctx context.Context, verse store.CreateVerseParams) error
 	ListVerses(ctx context.Context, assignFn func(date, title, verse string)) error
@@ -29,11 +25,10 @@ type App struct {
 	logger        *slog.Logger
 	templateCache map[string]*template.Template
 	db            verseStore
-	claudeClient  claude
 	loader        *assetid.Loader
 }
 
-func NewApp(logger *slog.Logger, db verseStore, claudeClient claude, uiFS embed.FS) (App, error) {
+func NewApp(logger *slog.Logger, db verseStore, uiFS embed.FS) (App, error) {
 	assetDir, err := fs.Sub(uiFS, "dist")
 	if err != nil {
 		logger.Error(err.Error())
@@ -46,10 +41,9 @@ func NewApp(logger *slog.Logger, db verseStore, claudeClient claude, uiFS embed.
 		return App{}, err
 	}
 	app := App{
-		logger:       logger,
-		db:           db,
-		claudeClient: claudeClient,
-		loader:       loader,
+		logger: logger,
+		db:     db,
+		loader: loader,
 	}
 
 	if err := app.initTemplateCache(uiFS); err != nil {

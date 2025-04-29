@@ -2,15 +2,24 @@ services:
   app:
     build:
       context: .
-      target: prod
+      target: dev
     ports:
       - '4000:4000'
       - '4004:4004'
     environment:
       - COLLECTOR_ENDPOINT=collector:4317
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+      - NATS_ENDPOINT=nats://nats:4222
     volumes:
-      - .:/appdata
+      # - .:/go/src/app
+      - .:/home/myuser/app
+    networks:
+      - app-network
+
+  nats:
+    image: nats:latest
+    ports:
+      - '4222:4222'
     networks:
       - app-network
 

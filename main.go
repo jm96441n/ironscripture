@@ -12,6 +12,7 @@ import (
 
 	"github.com/jm96441n/ironscripture/ironscripture"
 	srv "github.com/jm96441n/ironscripture/ironscripture/http"
+	"github.com/jm96441n/ironscripture/ironscripture/jobs"
 	"github.com/jm96441n/ironscripture/ironscripture/store"
 	"github.com/jm96441n/ironscripture/metrics"
 	"github.com/jm96441n/ironscripture/migrations"
@@ -114,33 +115,20 @@ func main() {
 
 	client := ironscripture.NewClaudeClient(logger)
 
+	verseJob := jobs.NewGenerateVerseJob(db, logger, client)
+
+	queReader, err := jobs.NewQueueReader(logger, verseJob)
+
+	// Initialize queue reader
+	go queReader.Run(ctx)
+
 	go seedPastData(logger, db, client)
 
-	a, err := srv.NewApp(logger, db, client, ui.TemplateFS)
+	a, err := srv.NewApp(logger, db, ui.TemplateFS)
 	if err != nil {
 		logger.ErrorContext(ctx, "Error creating app", slog.Any("err", err))
 		os.Exit(1)
 	}
-
-	go func() {
-		server := http.Server{
-			Addr: ":4004",
-			Handler: otelhttp.NewHandler(a.InternalRoutes(), "ironscripture",
-				otelhttp.WithMessageEvents(otelhttp.ReadEvents, otelhttp.WriteEvents),
-				otelhttp.WithMeterProvider(telemetry.MeterProvider()),
-				otelhttp.WithTracerProvider(telemetry.TracerProvider()),
-			),
-			ErrorLog:     slog.NewLogLogger(logger.Handler(), slog.LevelError),
-			IdleTimeout:  time.Minute,
-			ReadTimeout:  5 * time.Second,
-			WriteTimeout: 10 * time.Second,
-		}
-		logger.Info("starting internal server", slog.String("addr", ":4004"))
-
-		err = server.ListenAndServe()
-		logger.Error(err.Error())
-		os.Exit(1)
-	}()
 
 	server := http.Server{
 		Addr: addr,
