@@ -50,18 +50,18 @@ func (n *NATSClient) Close() {
 
 // SubscribeToQueue subscribes to a subject with a queue group and processes messages
 func (n *NATSClient) SubscribeToQueue(subject, queueGroup string, handler nats.MsgHandler) (*nats.Subscription, error) {
-	n.logger.InfoContext(context.Background(), "subscribing to queue", 
-		slog.String("subject", subject), 
+	n.logger.InfoContext(context.Background(), "subscribing to queue",
+		slog.String("subject", subject),
 		slog.String("queue", queueGroup))
-	
+
 	return n.conn.QueueSubscribe(subject, queueGroup, handler)
 }
 
 // PublishMessage publishes a message to a subject
 func (n *NATSClient) PublishMessage(subject string, data []byte) error {
-	n.logger.InfoContext(context.Background(), "publishing message", 
+	n.logger.InfoContext(context.Background(), "publishing message",
 		slog.String("subject", subject),
 		slog.Int("data_size", len(data)))
-		
+
 	return n.conn.Publish(subject, data)
 }

@@ -167,4 +167,3 @@ func (qr *QueueReader) Close() {
 
 	qr.natsClient.Close()
 }
-

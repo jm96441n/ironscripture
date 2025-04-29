@@ -35,11 +35,11 @@ func (m mockDB) Close() error {
 }
 
 // Mock claude implementation for testing
-type mockClaude struct{}
+// type mockClaude struct{}
 
-func (m mockClaude) GetClaudeResponse(ctx context.Context, prompt string) (string, error) {
-	return "", nil
-}
+// func (m mockClaude) GetClaudeResponse(ctx context.Context, prompt string) (string, error) {
+// return "", nil
+// }
 
 func TestAppRoutes(t *testing.T) {
 	t.Run("AppRoutes returns HTTP handler", func(t *testing.T) {
@@ -49,12 +49,10 @@ func TestAppRoutes(t *testing.T) {
 				return nil
 			},
 		}
-		claude := mockClaude{}
 
 		app := App{
-			logger:       logger,
-			db:           db,
-			claudeClient: claude,
+			logger: logger,
+			db:     db,
 		}
 
 		handler := app.AppRoutes()

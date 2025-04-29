@@ -118,6 +118,10 @@ func main() {
 	verseJob := jobs.NewGenerateVerseJob(db, logger, client)
 
 	queReader, err := jobs.NewQueueReader(logger, verseJob)
+	if err != nil {
+		logger.ErrorContext(ctx, "Error creating queue reader", slog.Any("err", err))
+		os.Exit(1)
+	}
 
 	// Initialize queue reader
 	go queReader.Run(ctx)
