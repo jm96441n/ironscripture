@@ -12,6 +12,7 @@ services:
       - NATS_ENDPOINT=nats://nats:4222
     volumes:
       - .:/go/src/app
+      - ./data:/appdata
     networks:
       - app-network
 
