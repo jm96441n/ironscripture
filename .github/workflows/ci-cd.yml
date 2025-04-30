@@ -363,6 +363,7 @@ jobs:
           # Remove outdated host key (if exists)
           ssh-keygen -R ${{ vars.SERVER_IP }}
 
+          touch ~/.ssh/known_hosts
           # Add server to known hosts
           ssh-keyscan -H ${{ vars.SERVER_IP }} >> ~/.ssh/known_hosts
 
