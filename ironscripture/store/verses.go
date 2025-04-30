@@ -42,3 +42,24 @@ func (d DB) ListVerses(ctx context.Context, assignFn func(date, title, verse str
 
 	return nil
 }
+
+func (d DB) GetVerse(ctx context.Context, dateString string, assignFn func(date, title, verse string)) error {
+	var date, title, verse string
+	err := d.db.QueryRowContext(ctx, "SELECT date, title, verse FROM verses WHERE date = ?", dateString).Scan(&date, &title, &verse)
+	if err != nil {
+		return err
+	}
+
+	assignFn(date, title, verse)
+
+	return nil
+}
+
+func (d DB) VerseExists(ctx context.Context, dateString string) (bool, error) {
+	var exists bool
+	err := d.db.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM verses WHERE date = ?)", dateString).Scan(&exists)
+	if err != nil {
+		return false, err
+	}
+	return exists, nil
+}

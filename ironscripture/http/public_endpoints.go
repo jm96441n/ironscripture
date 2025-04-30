@@ -24,12 +24,16 @@ func (a App) AppRoutes() http.Handler {
 	router.Handle("GET /dist/", http.StripPrefix("/dist", fileServer))
 	routes := []route{
 		{
-			path:    "GET /",
-			handler: a.homeHandler,
-		},
-		{
 			path:    "GET /health",
 			handler: a.healthHandler,
+		},
+		{
+			path:    "GET /verse/{date}",
+			handler: a.showVerseHandler,
+		},
+		{
+			path:    "GET /",
+			handler: a.homeHandler,
 		},
 	}
 
@@ -39,14 +43,14 @@ func (a App) AppRoutes() http.Handler {
 }
 
 func (a App) homeHandler(w http.ResponseWriter, r *http.Request) {
-	logger := a.logger.With("handler", "verseHandler")
-	pageData := PageData{
-		PrevEntries: make([]PageVerse, 0),
+	logger := a.logger.With("handler", "homeHandler")
+	pageData := HomePageData{
+		PrevEntries: make([]PageVerseData, 0),
 	}
 
 	curEntryWasSet := false
 	err := a.db.ListVerses(r.Context(), func(date, title, verse string) {
-		v := PageVerse{
+		v := PageVerseData{
 			Date:  date,
 			Title: title,
 			Verse: strings.Split(verse, "\n"),
@@ -69,10 +73,10 @@ func (a App) homeHandler(w http.ResponseWriter, r *http.Request) {
 	a.render(w, r, http.StatusOK, "home.gohtml", pageData)
 }
 
-func buildPageVerse(content, date string) PageVerse {
+func buildPageVerse(content, date string) PageVerseData {
 	lines := strings.Split(content, "\n")
 	title, _ := strings.CutPrefix(lines[0], "# ")
-	verse := PageVerse{
+	verse := PageVerseData{
 		Date:  date,
 		Title: title,
 		Verse: lines[1:],
@@ -81,15 +85,53 @@ func buildPageVerse(content, date string) PageVerse {
 	return verse
 }
 
-type PageData struct {
-	CurEntry    PageVerse
-	PrevEntries []PageVerse
+type HomePageData struct {
+	CurEntry    PageVerseData
+	PrevEntries []PageVerseData
 }
 
-type PageVerse struct {
-	Date  string
-	Title string
-	Verse []string
+type PageVerseData struct {
+	Date       string
+	Title      string
+	Verse      []string
+	PrevExists bool
+	NextExists bool
+}
+
+func (a App) showVerseHandler(w http.ResponseWriter, r *http.Request) {
+	logger := a.logger.With("handler", "showVerseHandler")
+	var pd PageVerseData
+
+	dateString := r.PathValue("date")
+
+	err := a.db.GetVerse(r.Context(), dateString, func(date, title, verse string) {
+		pd = PageVerseData{
+			Date:  date,
+			Title: title,
+			Verse: strings.Split(verse, "\n"),
+		}
+	})
+	if err != nil {
+		logger.ErrorContext(r.Context(), "Error getting verse", slog.Any("err", err))
+		a.serverError(w, r, err)
+		return
+	}
+
+	pd.PrevExists, err = a.db.VerseExists(r.Context(), prevDate(pd.Date))
+	if err != nil {
+		logger.ErrorContext(r.Context(), "Error getting verse", slog.Any("err", err))
+		a.serverError(w, r, err)
+		return
+	}
+
+	pd.NextExists, err = a.db.VerseExists(r.Context(), nextDate(pd.Date))
+	if err != nil {
+		logger.ErrorContext(r.Context(), "Error getting verse", slog.Any("err", err))
+		a.serverError(w, r, err)
+		return
+	}
+
+	a.render(w, r, http.StatusOK, "verse.gohtml", pd)
 }
 
 // healthHandler responds with a 200 OK status to indicate the service is up and running

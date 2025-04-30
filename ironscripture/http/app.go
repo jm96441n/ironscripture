@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"text/template"
+	"time"
 
 	"github.com/jm96441n/assetid/assetid"
 	"github.com/jm96441n/ironscripture/ironscripture/store"
@@ -19,6 +20,8 @@ import (
 type verseStore interface {
 	CreateVerse(ctx context.Context, verse store.CreateVerseParams) error
 	ListVerses(ctx context.Context, assignFn func(date, title, verse string)) error
+	GetVerse(ctx context.Context, dateString string, assignFn func(date, title, verse string)) error
+	VerseExists(ctx context.Context, dateString string) (bool, error)
 }
 
 type App struct {
@@ -106,7 +109,28 @@ func (a *App) assetPath(path string) string {
 func (a *App) templFunctions() template.FuncMap {
 	return template.FuncMap{
 		"assetPath": a.assetPath,
+		"prevDate":  prevDate,
+		"nextDate":  nextDate,
+		"navDate": func(date string) string {
+			// takes a date in the form of YYYY-MM-DD and returns a date in the form of Month Day
+			t, _ := time.Parse("2006-01-02", date)
+			return t.Format("Jan 2")
+		},
 	}
+}
+
+func prevDate(date string) string {
+	// take in a date string of format YYYY-MM-DD and return a date string of format YYYY-MM-DD of the previous day
+	t, _ := time.Parse("2006-01-02", date)
+	t = t.AddDate(0, 0, -1)
+	return t.Format("2006-01-02")
+}
+
+func nextDate(date string) string {
+	// take in a date string of format YYYY-MM-DD and return a date string of format YYYY-MM-DD of the next day
+	t, _ := time.Parse("2006-01-02", date)
+	t = t.AddDate(0, 0, 1)
+	return t.Format("2006-01-02")
 }
 
 func (a *App) initTemplateCache(filesystem embed.FS) error {
