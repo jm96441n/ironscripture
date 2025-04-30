@@ -126,14 +126,14 @@ func (a App) showVerseHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	pd.PrevExists, err = a.db.VerseExists(r.Context(), prevDate(pd.Date))
+	pd.PrevExists, err = a.db.VerseExists(r.Context(), prevDate(a.logger)(pd.Date))
 	if err != nil {
 		logger.ErrorContext(r.Context(), "Error getting verse", slog.Any("err", err))
 		a.serverError(w, r, err)
 		return
 	}
 
-	pd.NextExists, err = a.db.VerseExists(r.Context(), nextDate(pd.Date))
+	pd.NextExists, err = a.db.VerseExists(r.Context(), nextDate(a.logger)(pd.Date))
 	if err != nil {
 		logger.ErrorContext(r.Context(), "Error getting verse", slog.Any("err", err))
 		a.serverError(w, r, err)

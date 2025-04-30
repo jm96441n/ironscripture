@@ -109,8 +109,8 @@ func (a *App) assetPath(path string) string {
 func (a *App) templFunctions() template.FuncMap {
 	return template.FuncMap{
 		"assetPath": a.assetPath,
-		"prevDate":  prevDate,
-		"nextDate":  nextDate,
+		"prevDate":  prevDate(a.logger),
+		"nextDate":  nextDate(a.logger),
 		"navDate": func(date string) string {
 			// takes a date in the form of YYYY-MM-DD and returns a date in the form of Month Day
 			t, _ := time.Parse("2006-01-02", date)

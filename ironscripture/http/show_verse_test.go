@@ -22,7 +22,7 @@ func TestShowVerseHandler(t *testing.T) {
 
 	t.Run("renders specific verse when found", func(t *testing.T) {
 		// Load the real templates
-		tmpl, err := loadVerseTemplate()
+		tmpl, err := loadVerseTemplate(logger)
 		if err != nil {
 			t.Fatalf("Failed to load real templates: %v", err)
 		}
@@ -87,7 +87,7 @@ func TestShowVerseHandler(t *testing.T) {
 
 	t.Run("renders verse with only next link", func(t *testing.T) {
 		// Load the real templates
-		tmpl, err := loadVerseTemplate()
+		tmpl, err := loadVerseTemplate(logger)
 		if err != nil {
 			t.Fatalf("Failed to load real templates: %v", err)
 		}
@@ -136,7 +136,7 @@ func TestShowVerseHandler(t *testing.T) {
 
 	t.Run("renders verse with only previous link", func(t *testing.T) {
 		// Load the real templates
-		tmpl, err := loadVerseTemplate()
+		tmpl, err := loadVerseTemplate(logger)
 		if err != nil {
 			t.Fatalf("Failed to load real templates: %v", err)
 		}
@@ -260,7 +260,7 @@ func TestShowVerseHandler(t *testing.T) {
 				return nil
 			},
 			verseExistsFn: func(ctx context.Context, dateString string) (bool, error) {
-				if dateString == prevDate("2025-04-26") {
+				if dateString == prevDate(logger)("2025-04-26") {
 					return false, errors.New("database error checking previous verse")
 				}
 				return true, nil
@@ -290,7 +290,7 @@ func TestShowVerseHandler(t *testing.T) {
 				return nil
 			},
 			verseExistsFn: func(ctx context.Context, dateString string) (bool, error) {
-				if dateString == prevDate("2025-04-26") {
+				if dateString == prevDate(logger)("2025-04-26") {
 					return true, nil
 				}
 				return false, errors.New("database error checking next verse")
@@ -315,7 +315,7 @@ func TestShowVerseHandler(t *testing.T) {
 }
 
 // loadVerseTemplate loads the actual UI templates from the filesystem for testing
-func loadVerseTemplate() (*template.Template, error) {
+func loadVerseTemplate(logger *slog.Logger) (*template.Template, error) {
 	// Find the project root directory
 	projectRoot, err := filepath.Abs(filepath.Join("..", ".."))
 	if err != nil {
@@ -329,8 +329,8 @@ func loadVerseTemplate() (*template.Template, error) {
 	// Create new template with FuncMap
 	tmpl := template.New("base").Funcs(template.FuncMap{
 		"assetPath": func(path string) string { return "/dist/" + path },
-		"prevDate":  prevDate,
-		"nextDate":  nextDate,
+		"prevDate":  prevDate(logger),
+		"nextDate":  nextDate(logger),
 		"navDate":   func(date string) string { return date }, // Simplified for testing
 	})
 
