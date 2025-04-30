@@ -2,6 +2,10 @@
 run:
 	@docker compose up --build
 
+.PHONY: test
+test:
+	gotestsum --format=testname ./... 
+
 .PHONY: build-dev-assets
 build-dev-assets:
 	go run github.com/jm96441n/assetid@v0.4.0 -source "./ui/static" -output "./ui/dist"
