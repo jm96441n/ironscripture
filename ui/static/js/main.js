@@ -251,7 +251,7 @@ addShareImageButtonEventListener = (shareDialog) => {
   })
 }
 
-copyToClipboard = (shareDialog) => {
+const copyToClipboard = (shareDialog) => {
   try {
     // Try the modern Clipboard API first
     if (navigator.clipboard && navigator.clipboard.write) {
