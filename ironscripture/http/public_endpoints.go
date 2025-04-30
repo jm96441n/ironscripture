@@ -46,6 +46,11 @@ func (a App) AppRoutes() http.Handler {
 
 func (a App) homeHandler(w http.ResponseWriter, r *http.Request) {
 	logger := a.logger.With("handler", "homeHandler")
+	if r.URL.Path != "/" {
+		a.notFound(w, r)
+		return
+	}
+
 	pageData := HomePageData{
 		PrevEntries: make([]PageVerseData, 0),
 	}
@@ -116,7 +121,7 @@ func (a App) showVerseHandler(w http.ResponseWriter, r *http.Request) {
 
 	if errors.Is(err, store.ErrNoRows) {
 		logger.ErrorContext(r.Context(), "Record does not exist for date", slog.Any("err", err), slog.Any("date", dateString))
-		a.render(w, r, http.StatusNotFound, "404.gohtml", nil)
+		a.notFound(w, r)
 		return
 	}
 
@@ -128,14 +133,14 @@ func (a App) showVerseHandler(w http.ResponseWriter, r *http.Request) {
 
 	pd.PrevExists, err = a.db.VerseExists(r.Context(), prevDate(a.logger)(pd.Date))
 	if err != nil {
-		logger.ErrorContext(r.Context(), "Error getting verse", slog.Any("err", err))
+		logger.ErrorContext(r.Context(), "Error checking if prev verse exists", slog.Any("err", err))
 		a.serverError(w, r, err)
 		return
 	}
 
 	pd.NextExists, err = a.db.VerseExists(r.Context(), nextDate(a.logger)(pd.Date))
 	if err != nil {
-		logger.ErrorContext(r.Context(), "Error getting verse", slog.Any("err", err))
+		logger.ErrorContext(r.Context(), "Error checking if next verse exists", slog.Any("err", err))
 		a.serverError(w, r, err)
 		return
 	}

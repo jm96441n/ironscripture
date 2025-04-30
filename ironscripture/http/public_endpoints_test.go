@@ -8,13 +8,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
-	"text/template"
 
-	"github.com/jm96441n/assetid/assetid"
 	"github.com/jm96441n/ironscripture/ironscripture/store"
+	"github.com/jm96441n/ironscripture/ui"
 )
 
 // Mock DB implementation for testing
@@ -90,15 +88,6 @@ func TestHomeHandler(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
 	t.Run("renders current and previous entries with real templates", func(t *testing.T) {
-		// Load the real templates from the file system
-		tmpl, err := loadRealTemplates()
-		if err != nil {
-			t.Fatalf("Failed to load real templates: %v", err)
-		}
-
-		// Create a loader for asset paths
-		loader := &assetid.Loader{}
-
 		db := mockDB{
 			listVersesFn: func(ctx context.Context, fn func(date, title, verse string)) error {
 				// Simulate 3 verses in DB - first becomes current, others become previous
@@ -109,13 +98,9 @@ func TestHomeHandler(t *testing.T) {
 			},
 		}
 
-		app := App{
-			logger: logger,
-			db:     db,
-			loader: loader,
-			templateCache: map[string]*template.Template{
-				"home.gohtml": tmpl,
-			},
+		app, err := NewApp(logger, db, ui.TemplateFS)
+		if err != nil {
+			t.Fatalf("Failed to create app: %v", err)
 		}
 
 		r := httptest.NewRequest("GET", "/", nil)
@@ -147,12 +132,6 @@ func TestHomeHandler(t *testing.T) {
 	})
 
 	t.Run("handles empty verses with real templates", func(t *testing.T) {
-		// Load the real templates from the file system
-		tmpl, err := loadRealTemplates()
-		if err != nil {
-			t.Fatalf("Failed to load real templates: %v", err)
-		}
-
 		db := mockDB{
 			listVersesFn: func(ctx context.Context, fn func(date, title, verse string)) error {
 				// No verses
@@ -160,12 +139,9 @@ func TestHomeHandler(t *testing.T) {
 			},
 		}
 
-		app := App{
-			logger: logger,
-			db:     db,
-			templateCache: map[string]*template.Template{
-				"home.gohtml": tmpl,
-			},
+		app, err := NewApp(logger, db, ui.TemplateFS)
+		if err != nil {
+			t.Fatalf("Failed to create app: %v", err)
 		}
 
 		r := httptest.NewRequest("GET", "/", nil)
@@ -191,11 +167,10 @@ func TestHomeHandler(t *testing.T) {
 			},
 		}
 
-		app := App{
-			logger: logger,
-			db:     db,
+		app, err := NewApp(logger, db, ui.TemplateFS)
+		if err != nil {
+			t.Fatalf("Failed to create app: %v", err)
 		}
-
 		r := httptest.NewRequest("GET", "/", nil)
 		w := httptest.NewRecorder()
 
@@ -279,38 +254,6 @@ func TestHealthHandler(t *testing.T) {
 			}
 		}
 	})
-}
-
-// loadRealTemplates loads the actual UI templates from the filesystem for testing
-func loadRealTemplates() (*template.Template, error) {
-	// Find the project root directory (assumes we're running from within the project)
-	projectRoot, err := filepath.Abs(filepath.Join("..", ".."))
-	if err != nil {
-		return nil, err
-	}
-
-	// Paths to template files
-	baseTemplatePath := filepath.Join(projectRoot, "ui", "html", "base.gohtml")
-	homeTemplatePath := filepath.Join(projectRoot, "ui", "html", "pages", "home.gohtml")
-
-	// Create new template with FuncMap
-	tmpl := template.New("base").Funcs(template.FuncMap{
-		"assetPath": func(path string) string { return "/dist/" + path },
-	})
-
-	// Parse the base template
-	tmpl, err = tmpl.ParseFiles(baseTemplatePath)
-	if err != nil {
-		return nil, err
-	}
-
-	// Parse the home template
-	tmpl, err = tmpl.ParseFiles(homeTemplatePath)
-	if err != nil {
-		return nil, err
-	}
-
-	return tmpl, nil
 }
 
 func TestBuildPageVerse(t *testing.T) {

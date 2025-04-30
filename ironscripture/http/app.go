@@ -83,6 +83,10 @@ func (a *App) render(w http.ResponseWriter, r *http.Request, status int, page st
 	buf.WriteTo(w)
 }
 
+func (a *App) notFound(w http.ResponseWriter, r *http.Request) {
+	a.render(w, r, http.StatusNotFound, "404.gohtml", nil)
+}
+
 func (a *App) serverError(w http.ResponseWriter, r *http.Request, err error) {
 	method := r.Method
 	uri := r.URL.RequestURI()
@@ -91,7 +95,8 @@ func (a *App) serverError(w http.ResponseWriter, r *http.Request, err error) {
 	defer span.End()
 
 	a.logger.ErrorContext(ctx, err.Error(), slog.String("method", method), slog.String("uri", uri))
-	http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+
+	a.render(w, r, http.StatusInternalServerError, "500.gohtml", nil)
 }
 
 func applyRoutes(s *http.ServeMux, routes []route) {

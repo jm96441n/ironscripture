@@ -8,28 +8,17 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
-	"text/template"
 
-	"github.com/jm96441n/assetid/assetid"
 	"github.com/jm96441n/ironscripture/ironscripture/store"
+	"github.com/jm96441n/ironscripture/ui"
 )
 
 func TestShowVerseHandler(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
 	t.Run("renders specific verse when found", func(t *testing.T) {
-		// Load the real templates
-		tmpl, err := loadVerseTemplate(logger)
-		if err != nil {
-			t.Fatalf("Failed to load real templates: %v", err)
-		}
-
-		// Create a loader for asset paths
-		loader := &assetid.Loader{}
-
 		// Create mock DB with verse data
 		db := mockDB{
 			getVerseFn: func(ctx context.Context, dateString string, fn func(date, title, verse string)) error {
@@ -45,13 +34,9 @@ func TestShowVerseHandler(t *testing.T) {
 			},
 		}
 
-		app := App{
-			logger: logger,
-			db:     db,
-			loader: loader,
-			templateCache: map[string]*template.Template{
-				"verse.gohtml": tmpl,
-			},
+		app, err := NewApp(logger, db, ui.TemplateFS)
+		if err != nil {
+			t.Fatalf("Failed to create app: %v", err)
 		}
 
 		// Create request with URL parameter
@@ -86,12 +71,6 @@ func TestShowVerseHandler(t *testing.T) {
 	})
 
 	t.Run("renders verse with only next link", func(t *testing.T) {
-		// Load the real templates
-		tmpl, err := loadVerseTemplate(logger)
-		if err != nil {
-			t.Fatalf("Failed to load real templates: %v", err)
-		}
-
 		db := mockDB{
 			getVerseFn: func(ctx context.Context, dateString string, fn func(date, title, verse string)) error {
 				if dateString == "2025-04-26" {
@@ -106,12 +85,9 @@ func TestShowVerseHandler(t *testing.T) {
 			},
 		}
 
-		app := App{
-			logger: logger,
-			db:     db,
-			templateCache: map[string]*template.Template{
-				"verse.gohtml": tmpl,
-			},
+		app, err := NewApp(logger, db, ui.TemplateFS)
+		if err != nil {
+			t.Fatalf("Failed to create app: %v", err)
 		}
 
 		r := httptest.NewRequest("GET", "/verse/2025-04-26", nil)
@@ -135,12 +111,6 @@ func TestShowVerseHandler(t *testing.T) {
 	})
 
 	t.Run("renders verse with only previous link", func(t *testing.T) {
-		// Load the real templates
-		tmpl, err := loadVerseTemplate(logger)
-		if err != nil {
-			t.Fatalf("Failed to load real templates: %v", err)
-		}
-
 		db := mockDB{
 			getVerseFn: func(ctx context.Context, dateString string, fn func(date, title, verse string)) error {
 				if dateString == "2025-04-26" {
@@ -155,12 +125,9 @@ func TestShowVerseHandler(t *testing.T) {
 			},
 		}
 
-		app := App{
-			logger: logger,
-			db:     db,
-			templateCache: map[string]*template.Template{
-				"verse.gohtml": tmpl,
-			},
+		app, err := NewApp(logger, db, ui.TemplateFS)
+		if err != nil {
+			t.Fatalf("Failed to create app: %v", err)
 		}
 
 		r := httptest.NewRequest("GET", "/verse/2025-04-26", nil)
@@ -184,12 +151,6 @@ func TestShowVerseHandler(t *testing.T) {
 	})
 
 	t.Run("renders 404 page when verse not found", func(t *testing.T) {
-		// Load the real templates
-		tmpl404, err := load404Template()
-		if err != nil {
-			t.Fatalf("Failed to load 404 template: %v", err)
-		}
-
 		db := mockDB{
 			getVerseFn: func(ctx context.Context, dateString string, fn func(date, title, verse string)) error {
 				// Return the ErrNoRows error to simulate verse not found
@@ -197,12 +158,9 @@ func TestShowVerseHandler(t *testing.T) {
 			},
 		}
 
-		app := App{
-			logger: logger,
-			db:     db,
-			templateCache: map[string]*template.Template{
-				"404.gohtml": tmpl404,
-			},
+		app, err := NewApp(logger, db, ui.TemplateFS)
+		if err != nil {
+			t.Fatalf("Failed to create app: %v", err)
 		}
 
 		r := httptest.NewRequest("GET", "/verse/2099-12-31", nil)
@@ -237,9 +195,9 @@ func TestShowVerseHandler(t *testing.T) {
 			},
 		}
 
-		app := App{
-			logger: logger,
-			db:     db,
+		app, err := NewApp(logger, db, ui.TemplateFS)
+		if err != nil {
+			t.Fatalf("Failed to create app: %v", err)
 		}
 
 		r := httptest.NewRequest("GET", "/verse/2025-04-26", nil)
@@ -267,9 +225,9 @@ func TestShowVerseHandler(t *testing.T) {
 			},
 		}
 
-		app := App{
-			logger: logger,
-			db:     db,
+		app, err := NewApp(logger, db, ui.TemplateFS)
+		if err != nil {
+			t.Fatalf("Failed to create app: %v", err)
 		}
 
 		r := httptest.NewRequest("GET", "/verse/2025-04-26", nil)
@@ -297,9 +255,9 @@ func TestShowVerseHandler(t *testing.T) {
 			},
 		}
 
-		app := App{
-			logger: logger,
-			db:     db,
+		app, err := NewApp(logger, db, ui.TemplateFS)
+		if err != nil {
+			t.Fatalf("Failed to create app: %v", err)
 		}
 
 		r := httptest.NewRequest("GET", "/verse/2025-04-26", nil)
@@ -312,71 +270,4 @@ func TestShowVerseHandler(t *testing.T) {
 			t.Errorf("Expected status code %d, got %d", http.StatusInternalServerError, w.Code)
 		}
 	})
-}
-
-// loadVerseTemplate loads the actual UI templates from the filesystem for testing
-func loadVerseTemplate(logger *slog.Logger) (*template.Template, error) {
-	// Find the project root directory
-	projectRoot, err := filepath.Abs(filepath.Join("..", ".."))
-	if err != nil {
-		return nil, err
-	}
-
-	// Paths to template files
-	baseTemplatePath := filepath.Join(projectRoot, "ui", "html", "base.gohtml")
-	verseTemplatePath := filepath.Join(projectRoot, "ui", "html", "pages", "verse.gohtml")
-
-	// Create new template with FuncMap
-	tmpl := template.New("base").Funcs(template.FuncMap{
-		"assetPath": func(path string) string { return "/dist/" + path },
-		"prevDate":  prevDate(logger),
-		"nextDate":  nextDate(logger),
-		"navDate":   func(date string) string { return date }, // Simplified for testing
-	})
-
-	// Parse the base template
-	tmpl, err = tmpl.ParseFiles(baseTemplatePath)
-	if err != nil {
-		return nil, err
-	}
-
-	// Parse the verse template
-	tmpl, err = tmpl.ParseFiles(verseTemplatePath)
-	if err != nil {
-		return nil, err
-	}
-
-	return tmpl, nil
-}
-
-// load404Template loads the 404 template for testing
-func load404Template() (*template.Template, error) {
-	// Find the project root directory
-	projectRoot, err := filepath.Abs(filepath.Join("..", ".."))
-	if err != nil {
-		return nil, err
-	}
-
-	// Paths to template files
-	baseTemplatePath := filepath.Join(projectRoot, "ui", "html", "base.gohtml")
-	notFoundTemplatePath := filepath.Join(projectRoot, "ui", "html", "pages", "404.gohtml")
-
-	// Create new template with FuncMap
-	tmpl := template.New("base").Funcs(template.FuncMap{
-		"assetPath": func(path string) string { return "/dist/" + path },
-	})
-
-	// Parse the base template
-	tmpl, err = tmpl.ParseFiles(baseTemplatePath)
-	if err != nil {
-		return nil, err
-	}
-
-	// Parse the 404 template
-	tmpl, err = tmpl.ParseFiles(notFoundTemplatePath)
-	if err != nil {
-		return nil, err
-	}
-
-	return tmpl, nil
 }
