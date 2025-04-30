@@ -48,6 +48,14 @@ func (n *NATSClient) Close() {
 	}
 }
 
+func (n *NATSClient) ConnectedStatus() string {
+	connectionStatus := "not connected"
+	if n.conn != nil && n.conn.IsConnected() {
+		connectionStatus = "connected"
+	}
+	return connectionStatus
+}
+
 // SubscribeToQueue subscribes to a subject with a queue group and processes messages
 func (n *NATSClient) SubscribeToQueue(subject, queueGroup string, handler nats.MsgHandler) (*nats.Subscription, error) {
 	n.logger.InfoContext(context.Background(), "subscribing to queue",

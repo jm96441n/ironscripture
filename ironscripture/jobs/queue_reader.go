@@ -89,10 +89,8 @@ func (qr *QueueReader) StartListening(ctx context.Context, subjects []string, qu
 		return fmt.Errorf("NATS connection is nil")
 	}
 
-	connectionStatus := "not connected"
-	if qr.natsClient.conn.IsConnected() {
-		connectionStatus = "connected"
-	}
+	connectionStatus := qr.natsClient.ConnectionStatus()
+
 	qr.logger.InfoContext(ctx, "NATS connection status",
 		slog.String("status", connectionStatus),
 		slog.String("server", qr.natsClient.conn.ConnectedUrl()))
@@ -117,27 +115,6 @@ func (qr *QueueReader) StartListening(ctx context.Context, subjects []string, qu
 
 		qr.subs = append(qr.subs, sub)
 	}
-
-	return nil
-}
-
-// ListMessages subscribes to a subject and logs all messages without processing them
-func (qr *QueueReader) ListMessages(ctx context.Context, subject string) error {
-	qr.logger.InfoContext(ctx, "listing messages for subject", slog.String("subject", subject))
-
-	sub, err := qr.natsClient.conn.Subscribe(subject, func(msg *nats.Msg) {
-		qr.logger.InfoContext(ctx, "received message",
-			slog.String("subject", msg.Subject),
-			slog.String("reply", msg.Reply),
-			slog.String("data", string(msg.Data)))
-	})
-	if err != nil {
-		return err
-	}
-
-	qr.mu.Lock()
-	qr.subs = append(qr.subs, sub)
-	qr.mu.Unlock()
 
 	return nil
 }
