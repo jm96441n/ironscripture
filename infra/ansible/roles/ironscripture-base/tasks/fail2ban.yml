@@ -20,8 +20,12 @@
   block:
     - name: Install fail2ban
       package:
-        name: fail2ban
+        name: fail2ban=1.0.2-3ubuntu0.1
         state: present
+      register: fail2ban_install
+      retries: 10
+      delay: 20
+      until: fail2ban_install is success or fail2ban_install is failed and "dpkg lock" not in fail2ban_install.msg
 
     - name: Create fail2ban config directory
       file:

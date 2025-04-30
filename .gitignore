@@ -19,6 +19,7 @@ tmp/**
 **/**/secret.pass
 
 **/**/*.tfstate*
+**/**/.terraform/**
 
 ui/dist
 
