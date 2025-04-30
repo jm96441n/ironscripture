@@ -1,20 +1,15 @@
 ## DEV BUILD
 FROM golang:1.24.2-bookworm AS dev-base
-RUN groupadd -g 1000 myuser && \
-  useradd -u 1000 -g 1000 -m myuser
 RUN apt-get update && apt-get install -y git && \
   go install github.com/air-verse/air@latest && go install github.com/jm96441n/assetid@latest
-USER myuser
 
 FROM dev-base AS dev-code
-USER myuser
-WORKDIR /home/myuser/app
+WORKDIR /go/src/app
 COPY ./go.mod ./go.sum ./
 RUN go mod download
 
 FROM dev-code AS dev
-USER myuser
-WORKDIR /home/myuser/app
+WORKDIR /go/src/app
 CMD ["air"]
 
 ## PROD BUILD

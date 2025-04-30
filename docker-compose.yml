@@ -11,8 +11,7 @@ services:
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - NATS_ENDPOINT=nats://nats:4222
     volumes:
-      # - .:/go/src/app
-      - .:/home/myuser/app
+      - .:/go/src/app
     networks:
       - app-network
 
