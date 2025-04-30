@@ -119,18 +119,30 @@ func (a *App) templFunctions() template.FuncMap {
 	}
 }
 
-func prevDate(date string) string {
-	// take in a date string of format YYYY-MM-DD and return a date string of format YYYY-MM-DD of the previous day
-	t, _ := time.Parse("2006-01-02", date)
-	t = t.AddDate(0, 0, -1)
-	return t.Format("2006-01-02")
+func prevDate(logger *slog.Logger) func(date string) string {
+	return func(date string) string {
+		// take in a date string of format YYYY-MM-DD and return a date string of format YYYY-MM-DD of the previous day
+		t, err := time.Parse("2006-01-02", date)
+		if err != nil {
+			logger.Error("error parsing date", slog.Any("err", err))
+			return ""
+		}
+		t = t.AddDate(0, 0, -1)
+		return t.Format("2006-01-02")
+	}
 }
 
-func nextDate(date string) string {
-	// take in a date string of format YYYY-MM-DD and return a date string of format YYYY-MM-DD of the next day
-	t, _ := time.Parse("2006-01-02", date)
-	t = t.AddDate(0, 0, 1)
-	return t.Format("2006-01-02")
+func nextDate(logger *slog.Logger) func(date string) string {
+	return func(date string) string {
+		// take in a date string of format YYYY-MM-DD and return a date string of format YYYY-MM-DD of the next day
+		t, err := time.Parse("2006-01-02", date)
+		if err != nil {
+			logger.Error("error parsing date", slog.Any("err", err))
+			return ""
+		}
+		t = t.AddDate(0, 0, 1)
+		return t.Format("2006-01-02")
+	}
 }
 
 func (a *App) initTemplateCache(filesystem embed.FS) error {
