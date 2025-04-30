@@ -91,17 +91,17 @@ resource "cloudflare_dns_record" "apex" {
   content = digitalocean_droplet.app.ipv4_address
   name    = "ironscripture.com"
   proxied = false
-  ttl     = 3600
+  ttl     = 1
   type    = "A"
 }
 
 resource "cloudflare_dns_record" "www" {
   zone_id = "0e3de72b6ed6e9843f535cbb86ac0d0b"
   comment = "Domain verification record"
-  content = "www"
-  name    = "ironscripture.com"
+  content = "ironscripture.com"
+  name    = "www"
   proxied = false
-  ttl     = 3600
+  ttl     = 1
   type    = "CNAME"
 }
 
