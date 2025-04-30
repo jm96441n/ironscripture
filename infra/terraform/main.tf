@@ -86,7 +86,7 @@ resource "digitalocean_project" "ironscripture" {
 }
 
 resource "cloudflare_dns_record" "apex" {
-  zone_id = "023e105f4ecef8ad9ca31a8372d0c353"
+  zone_id = "0e3de72b6ed6e9843f535cbb86ac0d0b"
   comment = "Domain verification record"
   content = digitalocean_droplet.app.ipv4_address
   name    = "ironscripture.com"
@@ -96,7 +96,7 @@ resource "cloudflare_dns_record" "apex" {
 }
 
 resource "cloudflare_dns_record" "www" {
-  zone_id = "023e105f4ecef8ad9ca31a8372d0c353"
+  zone_id = "0e3de72b6ed6e9843f535cbb86ac0d0b"
   comment = "Domain verification record"
   content = "www"
   name    = "ironscripture.com"
