@@ -360,6 +360,9 @@ jobs:
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/server_key
           chmod 600 ~/.ssh/server_key
 
+          # Remove outdated host key (if exists)
+          ssh-keygen -R ${{ vars.SERVER_IP }}
+
           # Add server to known hosts
           ssh-keyscan -H ${{ vars.SERVER_IP }} >> ~/.ssh/known_hosts
 
@@ -367,7 +370,7 @@ jobs:
           cat > ~/.ssh/config << EOL
           Host ${{ vars.SERVER_IP }}
             IdentityFile ~/.ssh/id_ed25519
-            StrictHostKeyChecking accept-new
+            StrictHostKeyChecking no
             User root
           EOL
           chmod 600 ~/.ssh/config
