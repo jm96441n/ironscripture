@@ -13,7 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
   addReloadButtonEventListener()
 })
 
-addCloseDialogEventListener = (shareDialog) => {
+const addCloseDialogEventListener = (shareDialog) => {
   const closeDialogButton = document.querySelector('.close-dialog')
   if (!closeDialogButton) {
     return
