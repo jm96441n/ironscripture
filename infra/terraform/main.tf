@@ -93,6 +93,9 @@ resource "cloudflare_dns_record" "apex" {
   proxied = false
   ttl     = 1
   type    = "A"
+  depends_on = [
+    digitalocean_droplet.app,
+  ]
 }
 
 resource "cloudflare_dns_record" "www" {

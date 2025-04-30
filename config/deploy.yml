@@ -32,7 +32,7 @@ registry:
     - KAMAL_REGISTRY_PASSWORD
 
 volumes:
-  - ./$PWD/data:/appdata
+  - /mnt/ironscripturedb/data:/appdata
 # Configure builder setup.
 builder:
   arch: amd64

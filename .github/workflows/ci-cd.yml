@@ -272,6 +272,14 @@ jobs:
               });
             }
             console.log('Updated SERVER_IP repository variable to: ' + process.env.VPS_IP);
+      
+      - name: Mount volume with Ansible
+        run: |
+          # Run the volume mount playbook
+          ansible-playbook -i ./infra/ansible/inventory.yml ./infra/ansible/mount-volume.yml
+        env:
+          SERVER_IP: ${{ steps.terraform_output.outputs.vps_ip }}
+          SSH_PRIVATE_KEY_PATH: '~/.ssh/id_ed25519'
 
   lint-and-test:
     name: Lint and Test
