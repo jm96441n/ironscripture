@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"github.com/jm96441n/ironscripture/ironscripture"
@@ -122,6 +123,8 @@ func main() {
 		os.Exit(1)
 	}
 
+	go seedPastData(logger, db, client)
+
 	// Initialize queue reader
 	go queReader.Run(ctx)
 
@@ -149,4 +152,36 @@ func main() {
 	err = server.ListenAndServe()
 	logger.Error(err.Error())
 	os.Exit(1)
+}
+
+const prompt = "Can you write me a verse from the Iron Scriptures a religious text about being a meathead at the gym? It should include the chapter and verse number as well as the verse text."
+
+func seedPastData(logger *slog.Logger, db store.DB, client ironscripture.ClaudeClient) {
+	for day := 1; day <= 60; day++ {
+		body, err := client.GetClaudeResponse(context.Background(), prompt)
+		if err != nil {
+			logger.ErrorContext(context.Background(), "Error generating message", slog.Any("err", err))
+			continue
+		}
+		dateString := time.Now().Add(time.Hour * time.Duration(-1*24*day)).Format("2006-01-02")
+
+		title, verse := parseBody(body)
+
+		err = db.CreateVerse(context.Background(), store.CreateVerseParams{
+			Date:  dateString,
+			Title: title,
+			Verse: verse,
+		})
+		if err != nil {
+			logger.ErrorContext(context.Background(), "Error creating verse", slog.Any("err", err))
+			continue
+		}
+		logger.InfoContext(context.Background(), "Generated message", slog.String("date", dateString), slog.String("message", body))
+	}
+}
+
+func parseBody(body string) (string, string) {
+	lines := strings.Split(body, "\n")
+	title, _ := strings.CutPrefix(lines[0], "# ")
+	return title, strings.Join(lines[1:], "\n")
 }
