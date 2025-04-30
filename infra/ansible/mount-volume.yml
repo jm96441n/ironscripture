@@ -1,0 +1,40 @@
+---
+# Playbook to mount the DigitalOcean volume and ensure it persists across reboots
+# This playbook is idempotent and can be run multiple times
+
+- name: Mount DigitalOcean volume
+  hosts: ironscripture_server
+  become: true
+  gather_facts: true
+  vars:
+    volume_device: /dev/disk/by-id/scsi-0DO_Volume_ironscripturedb
+    mount_point: /mnt/ironscripturedb
+  
+  tasks:
+    - name: Create mount point directory
+      ansible.builtin.file:
+        path: "{{ mount_point }}"
+        state: directory
+        mode: '0755'
+
+    - name: Mount the volume
+      ansible.builtin.mount:
+        path: "{{ mount_point }}"
+        src: "{{ volume_device }}"
+        fstype: ext4
+        opts: "discard,defaults,noatime,nofail"
+        state: mounted
+
+    - name: Add entry to fstab for persistent mount after reboot
+      ansible.builtin.lineinfile:
+        path: /etc/fstab
+        line: "{{ volume_device }} {{ mount_point }} ext4 defaults,nofail,discard 0 0"
+        state: present
+        
+    - name: Create data directory on mounted volume
+      ansible.builtin.file:
+        path: "{{ mount_point }}/data"
+        state: directory
+        mode: '0755'
+        owner: root
+        group: root
