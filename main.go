@@ -202,7 +202,7 @@ func seedPastData(logger *slog.Logger, db store.DB, client ironscripture.ClaudeC
 			logger.ErrorContext(context.Background(), "Error listing recent titles", slog.Any("err", err))
 			continue
 		}
-		body, err := client.GetClaudeResponse(context.Background(), fmt.Sprintf(prompt, recentTitles))
+		body, err := client.GetClaudeResponse(context.Background(), fmt.Sprintf(prompt, strings.Join(recentTitles, ",")))
 		if err != nil {
 			logger.ErrorContext(context.Background(), "Error generating message", slog.Any("err", err))
 			continue

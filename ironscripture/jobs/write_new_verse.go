@@ -77,11 +77,12 @@ the recent chapters you chose were: %q so weight the others more heavily
 
 func (j GenerateVerseJob) newVerse(ctx context.Context) error {
 	logger := j.logger
-	recentVerses, err := j.db.ListRecentTitles(ctx, 10)
+	recentTitles, err := j.db.ListRecentTitles(ctx, 10)
 	if err != nil {
 		logger.ErrorContext(ctx, "Error listing recent titles", slog.Any("err", err))
 	}
-	body, err := j.claudeClient.GetClaudeResponse(ctx, fmt.Sprintf(prompt, recentVerses))
+
+	body, err := j.claudeClient.GetClaudeResponse(context.Background(), fmt.Sprintf(prompt, strings.Join(recentTitles, ",")))
 	if err != nil {
 		logger.ErrorContext(ctx, "Error generating message", slog.Any("err", err))
 		return err
