@@ -1,0 +1,40 @@
+{{ define "title" }}Iron Scripture{{ end }}
+{{ define "main" }}
+  <main class="main-content">
+    <div class="error-container">
+      <!-- Broken Barbell Animation -->
+      <div class="broken-barbell">
+        <div class="left-side">
+          <div class="weight"></div>
+          <div class="left-bar"></div>
+        </div>
+        <div class="right-side">
+          <div class="right-bar"></div>
+          <div class="weight"></div>
+        </div>
+        <div class="broken-piece"></div>
+        <div class="broken-piece"></div>
+        <div class="broken-piece"></div>
+      </div>
+
+      <h1 class="error-code">500</h1>
+      <h2 class="error-message">Server Failure</h2>
+      <p class="error-details">
+        "Lo, the Temple of Iron hath experienced a mighty failure. The weight
+        was too great, and the server hath dropped its load. Rest, recover, and
+        try again, for this is the Whey."
+      </p>
+
+      <div class="action-buttons">
+        <a href="/" class="home-button">
+          <i class="fas fa-home"></i>
+          Return to Today's Verse
+        </a>
+        <button id="reload-button" class="reload-button">
+          <i class="fas fa-redo"></i>
+          Try Again
+        </button>
+      </div>
+    </div>
+  </main>
+{{ end }}

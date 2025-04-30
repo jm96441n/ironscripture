@@ -5,7 +5,7 @@ tmp_dir = "tmp"
 [build]
   args_bin = []
   bin = "./app"
-  cmd = "make build-assets && go build -buildvcs=false -o app ./"
+  cmd = "make build-dev-assets && go build -buildvcs=false -o app ./"
   delay = 1000
   exclude_dir = ["testdata", "_data", "ui/dist"]
   exclude_file = []

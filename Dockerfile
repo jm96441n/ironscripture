@@ -1,7 +1,7 @@
 ## DEV BUILD
 FROM golang:1.24.2-bookworm AS dev-base
 RUN apt-get update && apt-get install -y git && \
-  go install github.com/air-verse/air@latest && go install github.com/jm96441n/assetid@latest
+  go install github.com/air-verse/air@latest && go install github.com/jm96441n/assetid@v0.4.0
 
 FROM dev-base AS dev-code
 WORKDIR /go/src/app

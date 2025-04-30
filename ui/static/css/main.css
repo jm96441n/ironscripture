@@ -465,7 +465,8 @@ body {
   justify-content: center;
 }
 
-.home-button {
+.home-button,
+.reload-button {
   padding: 0.8rem 1.8rem;
   border-radius: 4px;
   cursor: pointer;
@@ -478,6 +479,17 @@ body {
   transition: all 0.2s ease;
 }
 
+.reload-button {
+  background-color: var(--medium-gray);
+  color: var(--light-text);
+  border: none;
+}
+
+.reload-button:hover {
+  background-color: var(--light-gray);
+  transform: translateY(-2px);
+}
+
 .home-button {
   background-color: var(--primary-color);
   color: var(--light-text);
@@ -486,6 +498,45 @@ body {
 .home-button:hover {
   background-color: #ff0000;
   transform: translateY(-2px);
+}
+
+.error-container {
+  padding: 3rem 2rem;
+}
+
+.error-code {
+  font-size: 8rem;
+  font-weight: 900;
+  color: var(--primary-color);
+  margin-bottom: 1rem;
+  line-height: 1;
+  position: relative;
+  display: inline-block;
+}
+
+.error-code::after {
+  content: '';
+  position: absolute;
+  height: 4px;
+  width: 80px;
+  background-color: var(--primary-color);
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.error-message {
+  font-size: 1.8rem;
+  font-weight: 800;
+  margin-bottom: 1rem;
+  color: var(--light-text);
+}
+
+.error-details {
+  font-size: 1.2rem;
+  margin-bottom: 2.5rem;
+  color: var(--secondary-text);
+  max-width: 600px;
 }
 
 /* Dumbbell animation */
@@ -539,6 +590,120 @@ body {
 .dumbbell {
   animation: lift 3s infinite ease-in-out;
   transform-origin: center;
+}
+
+/* Broken Barbell Animation */
+.broken-barbell {
+  position: relative;
+  width: 200px;
+  height: 150px;
+  margin-bottom: 2rem;
+}
+
+.left-side,
+.right-side {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  align-items: center;
+}
+
+.left-side {
+  right: 50%;
+  transform: translateY(-50%) rotate(-20deg);
+  transform-origin: right center;
+  animation: shake-left 3s infinite ease-in-out;
+}
+
+.right-side {
+  left: 50%;
+  transform: translateY(-50%) rotate(20deg);
+  transform-origin: left center;
+  animation: shake-right 3s infinite ease-in-out;
+}
+
+.weight {
+  width: 40px;
+  height: 80px;
+  background-color: var(--primary-color);
+  border-radius: 6px;
+}
+
+.left-bar,
+.right-bar {
+  height: 15px;
+  background-color: var(--light-gray);
+  border-radius: 10px;
+}
+
+.left-bar {
+  width: 40px;
+  margin-left: 5px;
+}
+
+.right-bar {
+  width: 40px;
+  margin-right: 5px;
+}
+
+.broken-piece {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, calc(-50% + 50px)) rotate(45deg);
+  width: 15px;
+  height: 15px;
+  background-color: var(--light-gray);
+  border-radius: 50%;
+  animation: fall 2s infinite ease-in;
+  opacity: 0;
+}
+
+.broken-piece:nth-child(2) {
+  animation-delay: 0.5s;
+  transform: translate(calc(-50% + 10px), calc(-50% + 30px)) rotate(65deg);
+}
+
+.broken-piece:nth-child(3) {
+  animation-delay: 1s;
+  transform: translate(calc(-50% - 10px), calc(-50% + 40px)) rotate(25deg);
+}
+
+@keyframes shake-left {
+  0%,
+  100% {
+    transform: translateY(-50%) rotate(-20deg);
+  }
+  25% {
+    transform: translateY(-50%) rotate(-25deg);
+  }
+  75% {
+    transform: translateY(-50%) rotate(-15deg);
+  }
+}
+
+@keyframes shake-right {
+  0%,
+  100% {
+    transform: translateY(-50%) rotate(20deg);
+  }
+  25% {
+    transform: translateY(-50%) rotate(15deg);
+  }
+  75% {
+    transform: translateY(-50%) rotate(25deg);
+  }
+}
+
+@keyframes fall {
+  0% {
+    transform: translate(-50%, -50%) rotate(45deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, 50px) rotate(180deg);
+    opacity: 0;
+  }
 }
 
 .daily-verse-link {
