@@ -14,7 +14,6 @@ document.addEventListener('DOMContentLoaded', () => {
 })
 
 const addCloseDialogEventListener = (shareDialog) => {
-  const closeDialogButton = document.querySelector('.close-dialog')
   if (!closeDialogButton) {
     return
   }

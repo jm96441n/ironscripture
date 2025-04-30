@@ -10,7 +10,6 @@ test:
 build-dev-assets:
 	go run github.com/jm96441n/assetid@v0.4.0 -source "./ui/static" -output "./ui/dist"
 
-
 .PHONY: build-assets
 build-assets:
 	go run github.com/jm96441n/assetid@v0.4.0 -source "./ui/static" -output "./ui/dist" --minify
