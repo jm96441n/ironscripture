@@ -85,42 +85,26 @@ resource "digitalocean_project" "ironscripture" {
   ]
 }
 
-resource "cloudflare_record" "apex" {
-  value   = digitalocean_droplet.app.ipv4_address
+resource "cloudflare_dns_record" "apex" {
+  zone_id = "023e105f4ecef8ad9ca31a8372d0c353"
+  comment = "Domain verification record"
+  content = digitalocean_droplet.app.ipv4_address
   name    = "ironscripture.com"
+  proxied = false
   ttl     = 3600
   type    = "A"
-  proxied = false
-  zone_id = "023e105f4ecef8ad9ca31a8372d0c353"
 }
 
-
-resource "cloudflare_record" "www" {
-  name    = "www"
+resource "cloudflare_dns_record" "www" {
+  zone_id = "023e105f4ecef8ad9ca31a8372d0c353"
+  comment = "Domain verification record"
+  content = "www"
+  name    = "ironscripture.com"
+  proxied = false
+  ttl     = 3600
   type    = "CNAME"
-  ttl     = 1
-  proxied = false
-  value   = "ironscripture.com"
-  zone_id = "023e105f4ecef8ad9ca31a8372d0c353"
 }
 
-resource "cloudflare_record" "alexians" {
-  name    = "alexians"
-  type    = "NS"
-  ttl     = 300
-  proxied = false
-  value   = "alexia.ns.cloudflare.com"
-  zone_id = "023e105f4ecef8ad9ca31a8372d0c353"
-}
-
-resource "cloudflare_record" "claytonns" {
-  name    = "claytonns"
-  type    = "NS"
-  ttl     = 300
-  proxied = false
-  value   = "clayton.ns.cloudflare.com"
-  zone_id = "023e105f4ecef8ad9ca31a8372d0c353"
-}
 
 # outputs.tf
 output "vps_ip" {
