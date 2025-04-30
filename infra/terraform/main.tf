@@ -54,10 +54,6 @@ data "digitalocean_ssh_key" "terraform" {
   name = "iron-ssh"
 }
 
-resource "digitalocean_domain" "default" {
-  name       = "ironscripture.com"
-  ip_address = digitalocean_droplet.app.ipv4_address
-}
 
 resource "digitalocean_volume" "app" {
   region                  = var.region
@@ -84,10 +80,46 @@ resource "digitalocean_project" "ironscripture" {
   environment = "production"
   resources   = [digitalocean_droplet.app.urn, digitalocean_volume.app.urn]
   depends_on = [
-    digitalocean_domain.default,
     digitalocean_volume.app,
     digitalocean_droplet.app
   ]
+}
+
+resource "cloudflare_record" "apex" {
+  value   = digitalocean_droplet.app.ipv4_address
+  name    = "ironscripture.com"
+  ttl     = 3600
+  type    = "A"
+  proxied = false
+  zone_id = "023e105f4ecef8ad9ca31a8372d0c353"
+}
+
+
+resource "cloudflare_record" "www" {
+  name    = "www"
+  type    = "CNAME"
+  ttl     = 1
+  proxied = false
+  value   = "ironscripture.com"
+  zone_id = "023e105f4ecef8ad9ca31a8372d0c353"
+}
+
+resource "cloudflare_record" "alexians" {
+  name    = "alexians"
+  type    = "NS"
+  ttl     = 300
+  proxied = false
+  value   = "alexia.ns.cloudflare.com"
+  zone_id = "023e105f4ecef8ad9ca31a8372d0c353"
+}
+
+resource "cloudflare_record" "claytonns" {
+  name    = "claytonns"
+  type    = "NS"
+  ttl     = 300
+  proxied = false
+  value   = "clayton.ns.cloudflare.com"
+  zone_id = "023e105f4ecef8ad9ca31a8372d0c353"
 }
 
 # outputs.tf
