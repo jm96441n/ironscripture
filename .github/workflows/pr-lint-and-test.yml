@@ -5,9 +5,32 @@ on:
     branches: [main]
 
 jobs:
-  lint-and-test:
-    name: Lint and Test
+  tf-lint:
+    name: TF Lint
     runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.11.4'
+          terraform_wrapper: false
+
+      - name: Run tf fmt
+        run: |
+          if [ "$(terraform fmt -check -recursive ./infra/terraform/ | wc -l)" -gt 0 ]; then
+            echo "tf files need to be formatted with 'terraform fmt':"
+            terraform fmt -check -recursive ./infra/terraform/ 
+            exit 1
+          fi
+
+  lint-go:
+    name: Lint
+    runs-on: ubuntu-latest
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -28,19 +51,61 @@ jobs:
 
       - name: Lint
         run: make lint
+  test:
+    name: Go Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+
+      - name: Build Assets
+        run: make build-assets
 
       - name: Run tests
         run: go test -v ./...
-        
+
+  docker-build-dev:
+    name: Docker Build Dev
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
-        
+
       - name: Build production Docker image
         uses: docker/build-push-action@v5
         with:
           context: .
           push: false
-          tags: ironscripture:pr-check
+          tags: ironscripture:pr-check-dev
+          target: dev
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  docker-build-prod:
+    name: Docker Build Prod
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build production Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: false
+          tags: ironscripture:pr-check-prod
           target: prod
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
