@@ -1,10 +1,4 @@
 ---
-- name: Install curl package
-  apt:
-    name: curl
-    state: present
-    update_cache: yes
-
 - name: Create Iron Scripture systemd service file
   template:
     src: ironscripture-gen.service.j2
@@ -27,3 +21,4 @@
     enabled: yes
     state: started
     daemon_reload: yes
+

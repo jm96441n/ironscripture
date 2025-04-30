@@ -4,9 +4,7 @@ After=network.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/nats pub ironscripture.verses.generate ""
-User=ironscripture
-Group=ironscripture
+ExecStart=/usr/local/bin/nats pub ironscripture.verses.generate ""
 
 [Install]
 WantedBy=multi-user.target
