@@ -6,6 +6,16 @@ run:
 build-assets:
 	go run github.com/jm96441n/assetid@latest -source "./ui/static" -output "./ui/dist"
 
+
+.PHONY: yolo
+yolo:
+	@if [ -f ./data/ironscripture.db ]; then \
+		sudo rm ./data/ironscripture.db; \
+		echo "Database file removed."; \
+	else \
+		echo "Database file doesn't exist."; \
+	fi
+
 ### LINT
 .PHONY: staticcheck
 staticcheck:

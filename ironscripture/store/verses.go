@@ -8,23 +8,42 @@ import (
 )
 
 type CreateVerseParams struct {
-	Date  string
-	Title string
-	Verse string
+	Date       string
+	Title      string
+	Verse      string
+	SourceData string
 }
 
 var ErrNoRows = errors.New("no rows in result set")
 
 func (d DB) CreateVerse(ctx context.Context, params CreateVerseParams) error {
-	_, err := d.db.ExecContext(ctx, "INSERT INTO verses (date, title, verse) VALUES (?, ?, ?)", params.Date, params.Title, params.Verse)
+	_, err := d.db.ExecContext(ctx, "INSERT INTO verses (date, title, verse, source_data) VALUES (?, ?, ?, ?)", params.Date, params.Title, params.Verse, params.SourceData)
 	if err != nil {
 		return err
 	}
 	return nil
 }
 
+func (d DB) ListRecentTitles(ctx context.Context, limit int) ([]string, error) {
+	rows, err := d.db.QueryContext(ctx, "SELECT title FROM verses ORDER BY date DESC LIMIT ?", limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	titles := make([]string, 0, limit)
+	var t string
+	for rows.Next() {
+		if err := rows.Scan(&t); err != nil {
+			return nil, err
+		}
+		titles = append(titles, t)
+	}
+
+	return titles, nil
+}
+
 func (d DB) ListVerses(ctx context.Context, assignFn func(date, title, verse string)) error {
-	rows, err := d.db.QueryContext(ctx, "SELECT date, title, verse FROM verses")
+	rows, err := d.db.QueryContext(ctx, "SELECT date, title, verse FROM verses ORDER BY date DESC")
 	if err != nil {
 		return err
 	}

@@ -6,6 +6,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/jm96441n/ironscripture/migrations"
 	_ "modernc.org/sqlite"
 )
 
@@ -18,15 +19,7 @@ func setupTestDB(t *testing.T) (DB, context.Context) {
 		t.Fatalf("Failed to create test DB: %v", err)
 	}
 
-	// Create test table
-	_, err = db.db.ExecContext(ctx, `
-        CREATE TABLE verses (
-            id INTEGER PRIMARY KEY,
-            date TEXT NOT NULL,
-            title TEXT NOT NULL,
-            verse TEXT NOT NULL
-        )
-    `)
+	err = db.RunMigrations(ctx, logger, migrations.MigrationsFS)
 	if err != nil {
 		t.Fatalf("Failed to create test table: %v", err)
 	}
@@ -40,9 +33,10 @@ func TestCreateVerse(t *testing.T) {
 
 	t.Run("successful creation", func(t *testing.T) {
 		params := CreateVerseParams{
-			Date:  "2025-04-26",
-			Title: "Wheymen 5:5",
-			Verse: "He who counts not his macros lives a life of despair, but he who measures his scoops shall achieve swoliness.",
+			Date:       "2025-04-26",
+			Title:      "Wheymen 5:5",
+			Verse:      "He who counts not his macros lives a life of despair, but he who measures his scoops shall achieve swoliness.",
+			SourceData: "# Wheymen 5:5 \n\nHe who counts not his macros lives a life of despair, but he who measures his scoops shall achieve swoliness.\n",
 		}
 
 		err := db.CreateVerse(ctx, params)
@@ -82,9 +76,10 @@ func TestCreateVerse(t *testing.T) {
 
 		// Insert first verse
 		params := CreateVerseParams{
-			Date:  "2025-04-27",
-			Title: "Quadricles 8:12",
-			Verse: "Thou shalt squat deep, and thy quads shall grow mighty, and the temple of thy body shall be swole.",
+			Date:       "2025-04-27",
+			Title:      "Quadricles 8:12",
+			Verse:      "Thou shalt squat deep, and thy quads shall grow mighty, and the temple of thy body shall be swole.",
+			SourceData: "# Quadricles 8:12\n\nThou shalt squat deep, and thy quads shall grow mighty, and the temple of thy body shall be swole.\n",
 		}
 		err = db.CreateVerse(ctx, params)
 		if err != nil {
@@ -105,9 +100,9 @@ func TestListVerses(t *testing.T) {
 
 	// Insert test verses
 	testVerses := []CreateVerseParams{
-		{Date: "2025-04-26", Title: "Flexodus 3:16", Verse: "And Swoley Moses said: 'Thou shalt not skip leg day, for those who build only their glamour muscles shall dwell in the valley of chicken legs.'"},
-		{Date: "2025-04-27", Title: "Gainesis 2:5", Verse: "On the fifth day, the Almighty created protein powder, and He saw that the gains were good."},
-		{Date: "2025-04-28", Title: "Bicepticus 7:12", Verse: "Blessed are the spotters, for they shall inherit the power rack and never drop their bros."},
+		{Date: "2025-04-26", Title: "Flexodus 3:16", Verse: "And Swoley Moses said: 'Thou shalt not skip leg day, for those who build only their glamour muscles shall dwell in the valley of chicken legs.'", SourceData: "# Flexodus 3:16 \n\nAnd Swoley Moses said: 'Thou shalt not skip leg day, for those who build only their glamour muscles shall dwell in the valley of chicken legs.'"},
+		{Date: "2025-04-27", Title: "Gainesis 2:5", Verse: "On the fifth day, the Almighty created protein powder, and He saw that the gains were good.", SourceData: "# Gainesis 2:5 \n\nOn the fifth day, the Almighty created protein powder, and He saw that the gains were good."},
+		{Date: "2025-04-28", Title: "Bicepticus 7:12", Verse: "Blessed are the spotters, for they shall inherit the power rack and never drop their bros.", SourceData: "# Bicepticus 7:12 \n\nBlessed are the spotters, for they shall inherit the power rack and never drop their bros."},
 	}
 
 	for _, v := range testVerses {
@@ -121,9 +116,10 @@ func TestListVerses(t *testing.T) {
 		var verses []CreateVerseParams
 		err := db.ListVerses(ctx, func(date, title, verse string) {
 			verses = append(verses, CreateVerseParams{
-				Date:  date,
-				Title: title,
-				Verse: verse,
+				Date:       date,
+				Title:      title,
+				Verse:      verse,
+				SourceData: "# " + title + " \n\n" + verse,
 			})
 		})
 		if err != nil {
@@ -163,9 +159,10 @@ func TestListVerses(t *testing.T) {
 		var verses []CreateVerseParams
 		err := emptyDB.ListVerses(emptyCtx, func(date, title, verse string) {
 			verses = append(verses, CreateVerseParams{
-				Date:  date,
-				Title: title,
-				Verse: verse,
+				Date:       date,
+				Title:      title,
+				Verse:      verse,
+				SourceData: "# " + title + " \n\n" + verse,
 			})
 		})
 		if err != nil {
