@@ -365,6 +365,10 @@ body {
     padding-bottom: 0;
   }
 
+  .action-buttons {
+    flex-wrap: nowrap;
+  }
+
   .verse-cards {
     grid-template-columns: repeat(2, 1fr);
   }
@@ -407,6 +411,134 @@ body {
   color: var(--secondary-text);
   font-size: 0.85rem;
   font-weight: 400;
+}
+
+.error-container {
+  padding: 3rem 2rem;
+}
+
+.error-code {
+  font-size: 8rem;
+  font-weight: 900;
+  color: var(--primary-color);
+  margin-bottom: 1rem;
+  line-height: 1;
+  position: relative;
+  display: inline-block;
+}
+
+.error-code::after {
+  content: '';
+  position: absolute;
+  height: 4px;
+  width: 80px;
+  background-color: var(--primary-color);
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.error-icon {
+  font-size: 6rem;
+  margin-bottom: 2rem;
+  color: var(--secondary-text);
+}
+
+.error-message {
+  font-size: 1.8rem;
+  font-weight: 800;
+  margin-bottom: 1rem;
+  color: var(--light-text);
+}
+
+.error-details {
+  font-size: 1.2rem;
+  margin-bottom: 2.5rem;
+  color: var(--secondary-text);
+  max-width: 600px;
+}
+
+.action-buttons {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.home-button {
+  padding: 0.8rem 1.8rem;
+  border-radius: 4px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+  font-size: 1rem;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.home-button {
+  background-color: var(--primary-color);
+  color: var(--light-text);
+}
+
+.home-button:hover {
+  background-color: #ff0000;
+  transform: translateY(-2px);
+}
+
+/* Dumbbell animation */
+.dumbbell-container {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  margin-bottom: 2rem;
+}
+
+.dumbbell {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 120px;
+  height: 40px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.weight {
+  width: 40px;
+  height: 80px;
+  background-color: var(--primary-color);
+  border-radius: 6px;
+}
+
+.bar {
+  width: 60px;
+  height: 15px;
+  background-color: var(--light-gray);
+  border-radius: 10px;
+}
+
+/* Animation */
+@keyframes lift {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  25% {
+    transform: translate(-50%, -50%) rotate(10deg);
+  }
+  75% {
+    transform: translate(-50%, -50%) rotate(-10deg);
+  }
+}
+
+.dumbbell {
+  animation: lift 3s infinite ease-in-out;
+  transform-origin: center;
 }
 
 .daily-verse-link {

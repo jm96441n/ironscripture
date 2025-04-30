@@ -2,12 +2,14 @@ package http
 
 import (
 	"encoding/json"
+	"errors"
 	"io/fs"
 	"log"
 	"log/slog"
 	"net/http"
 	"strings"
 
+	"github.com/jm96441n/ironscripture/ironscripture/store"
 	"github.com/jm96441n/ironscripture/ui"
 )
 
@@ -111,6 +113,13 @@ func (a App) showVerseHandler(w http.ResponseWriter, r *http.Request) {
 			Verse: strings.Split(verse, "\n"),
 		}
 	})
+
+	if errors.Is(err, store.ErrNoRows) {
+		logger.ErrorContext(r.Context(), "Record does not exist for date", slog.Any("err", err), slog.Any("date", dateString))
+		a.render(w, r, http.StatusNotFound, "404.gohtml", nil)
+		return
+	}
+
 	if err != nil {
 		logger.ErrorContext(r.Context(), "Error getting verse", slog.Any("err", err))
 		a.serverError(w, r, err)

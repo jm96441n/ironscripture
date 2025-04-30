@@ -19,18 +19,42 @@ import (
 
 // Mock DB implementation for testing
 type mockDB struct {
-	listVersesFn func(ctx context.Context, fn func(date, title, verse string)) error
+	listVersesFn  func(ctx context.Context, fn func(date, title, verse string)) error
+	getVerseFn    func(ctx context.Context, dateString string, fn func(date, title, verse string)) error
+	createVerseFn func(ctx context.Context, params store.CreateVerseParams) error
+	verseExistsFn func(ctx context.Context, dateString string) (bool, error)
+	closeFn       func() error
 }
 
 func (m mockDB) ListVerses(ctx context.Context, fn func(date, title, verse string)) error {
 	return m.listVersesFn(ctx, fn)
 }
 
-func (m mockDB) CreateVerse(ctx context.Context, params store.CreateVerseParams) error {
+func (m mockDB) GetVerse(ctx context.Context, dateString string, fn func(date, title, verse string)) error {
+	if m.getVerseFn != nil {
+		return m.getVerseFn(ctx, dateString, fn)
+	}
 	return nil
 }
 
+func (m mockDB) CreateVerse(ctx context.Context, params store.CreateVerseParams) error {
+	if m.createVerseFn != nil {
+		return m.createVerseFn(ctx, params)
+	}
+	return nil
+}
+
+func (m mockDB) VerseExists(ctx context.Context, dateString string) (bool, error) {
+	if m.verseExistsFn != nil {
+		return m.verseExistsFn(ctx, dateString)
+	}
+	return false, nil
+}
+
 func (m mockDB) Close() error {
+	if m.closeFn != nil {
+		return m.closeFn()
+	}
 	return nil
 }
 
