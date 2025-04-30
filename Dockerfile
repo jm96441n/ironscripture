@@ -18,6 +18,6 @@ WORKDIR /go/src/app
 COPY . ./
 RUN go mod download && make build-assets && CGO_ENABLED=0 go build -o /go/bin/app ./
 
-FROM gcr.io/distroless/static-debian12:nonroot AS prod
+FROM gcr.io/distroless/static-debian12:latest AS prod
 COPY --from=builder /go/bin/app /app
 CMD ["/app"]
