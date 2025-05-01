@@ -89,6 +89,11 @@ func (qr *QueueReader) StartListening(ctx context.Context, subjects []string, qu
 		return fmt.Errorf("NATS connection is nil")
 	}
 
+	if !qr.natsClient.IsConnected() {
+		qr.logger.ErrorContext(ctx, "NATS client is not connected")
+		return fmt.Errorf("NATS client is not connected")
+	}
+
 	connectionStatus := qr.natsClient.ConnectionStatus()
 
 	qr.logger.InfoContext(ctx, "NATS connection status",

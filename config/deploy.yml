@@ -17,8 +17,8 @@ servers:
 proxy:
   ssl: true
   hosts:
-   - ironscripture.com
-   - www.ironscripture.com
+    - ironscripture.com
+    - www.ironscripture.com
   app_port: 4000
   healthcheck:
     interval: 3

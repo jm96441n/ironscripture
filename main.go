@@ -116,7 +116,7 @@ func main() {
 		logger.ErrorContext(ctx, "Error creating queue reader", slog.Any("err", err))
 		os.Exit(1)
 	}
-	go seedPastData(logger, db, client)
+	// go seedPastData(logger, db, client)
 
 	// Initialize queue reader
 	go queReader.Run(ctx)

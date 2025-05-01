@@ -48,6 +48,14 @@ func (n *NATSClient) Close() {
 	}
 }
 
+func (n *NATSClient) IsConnected() bool {
+	if n.conn != nil {
+		return false
+	}
+
+	return n.conn.IsConnected()
+}
+
 func (n *NATSClient) ConnectionStatus() string {
 	connectionStatus := "not connected"
 	if n.conn != nil && n.conn.IsConnected() {
