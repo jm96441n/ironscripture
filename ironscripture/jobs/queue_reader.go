@@ -42,7 +42,7 @@ func NewQueueReader(logger *slog.Logger, verseJob GenerateVerseJob) (*QueueReade
 	}, nil
 }
 
-func (q *QueueReader) Run(ctx context.Context) {
+func (q *QueueReader) Run(ctx context.Context) error {
 	logger := q.logger.With("component", "queue_initializer")
 	logger.InfoContext(ctx, "initializing queue reader")
 
@@ -68,7 +68,7 @@ func (q *QueueReader) Run(ctx context.Context) {
 	})
 	if err != nil {
 		logger.ErrorContext(ctx, "failed to start listening on queues", slog.Any("error", err))
-		return
+		return err
 	}
 
 	logger.InfoContext(ctx, "successfully started listening on queues")
@@ -76,6 +76,7 @@ func (q *QueueReader) Run(ctx context.Context) {
 	// Keep the goroutine alive
 	<-ctx.Done()
 	logger.InfoContext(ctx, "shutting down queue reader")
+	return nil
 }
 
 // StartListening subscribes to subjects and starts processing messages

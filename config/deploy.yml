@@ -42,7 +42,7 @@ builder:
 env:
   clear:
     COLLECTOR_ENDPOINT: ironscripture-collector:4317
-    NATS_ENDPOINT: nats://nats:4222
+    NATS_ENDPOINT: nats://ironscripture-nats:4222
   secret:
     - ANTHROPIC_API_KEY
 

@@ -28,6 +28,9 @@ func NewNATSClient(logger *slog.Logger) (*NATSClient, error) {
 		nats.DisconnectErrHandler(func(nc *nats.Conn, err error) {
 			logger.WarnContext(context.Background(), "disconnected from NATS", slog.Any("error", err))
 		}),
+		nats.ConnectHandler(func(nc *nats.Conn) {
+			logger.InfoContext(context.Background(), "connected to NATS", slog.String("server", nc.ConnectedUrl()))
+		}),
 		nats.ReconnectHandler(func(nc *nats.Conn) {
 			logger.InfoContext(context.Background(), "reconnected to NATS", slog.String("server", nc.ConnectedUrl()))
 		}),
@@ -35,6 +38,8 @@ func NewNATSClient(logger *slog.Logger) (*NATSClient, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	logger.InfoContext(context.Background(), "conn status", slog.Bool("IsConnected", conn.IsConnected()))
 
 	return &NATSClient{
 		conn:   conn,
@@ -49,7 +54,7 @@ func (n *NATSClient) Close() {
 }
 
 func (n *NATSClient) IsConnected() bool {
-	if n.conn != nil {
+	if n.conn == nil {
 		return false
 	}
 
