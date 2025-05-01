@@ -119,7 +119,9 @@ func main() {
 	}
 
 	eg, ctx := errgroup.WithContext(ctx)
-	go seedPastData(logger, db, client)
+	eg.Go(func() error {
+		return seedPastData(logger, db, client)
+	})
 
 	// Initialize queue reader
 	eg.Go(func() error {
