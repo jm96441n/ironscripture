@@ -283,7 +283,7 @@ body {
 .view-all:hover {
   text-decoration: underline;
 }
-
+/* Equal height cards solution */
 .verse-cards {
   display: grid;
   gap: 1rem;
@@ -297,6 +297,11 @@ body {
   cursor: pointer;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
   border-left: 3px solid transparent;
+
+  /* Add these properties for equal heights */
+  display: flex;
+  flex-direction: column;
+  height: 100%; /* Make sure the card takes full height of grid cell */
 }
 
 .verse-card:hover {
@@ -321,6 +326,9 @@ body {
 .verse-card p {
   color: var(--secondary-text);
   line-height: 1.5;
+
+  /* Add this to make the paragraph take up available space */
+  flex-grow: 1;
 }
 
 #verseForImage {
