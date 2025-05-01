@@ -1,95 +1,92 @@
 {{ define "title" }}Iron Scripture{{ end }}
 {{ define "main" }}
-  <!-- Main Content -->
-  <main class="main-content">
-    <!-- Daily Verse -->
-    <a href="/verse/{{ .CurEntry.Date }}" class="daily-verse-link">
-      <div class="daily-verse" id="dailyVerse">
-        <div class="daily-verse-date" id="verseDate">
-          Today's Wisdom •
-          {{ .CurEntry.Date }}
-        </div>
-        <div class="daily-verse-chapter" id="verseChapter">
-          {{ .CurEntry.Title }}
-        </div>
-        <p class="daily-verse-content" id="verseContent">
-          {{ range .CurEntry.Verse }}
-            {{ . }}
-          {{ end }}
-        </p>
-        <div class="share-buttons">
-          <button class="share-button">
-            <i class="fas fa-share-alt"></i>
-            Share Text
-          </button>
-          <button class="share-as-image-button">
-            <i class="fas fa-image"></i>
-            Share as Image
-          </button>
-        </div>
+  <!-- Daily Verse -->
+  <a href="/verse/{{ .CurEntry.Date }}" class="daily-verse-link">
+    <div class="daily-verse" id="dailyVerse">
+      <div class="daily-verse-date" id="verseDate">
+        Today's Wisdom •
+        {{ .CurEntry.Date }}
       </div>
-    </a>
-
-    <!-- Hidden element for image generation -->
-    <div id="verseForImage">
-      <div class="daily-verse-date"></div>
-      <div class="daily-verse-chapter"></div>
-      <p class="daily-verse-content"></p>
-      <div class="app-logo">
-        <span class="app-name-highlight">Iron</span> Scripture
+      <div class="daily-verse-chapter" id="verseChapter">
+        {{ .CurEntry.Title }}
       </div>
-    </div>
-
-    <!-- Share Dialog -->
-    <div class="share-dialog">
-      <div class="share-dialog-content">
-        <button class="close-dialog"><i class="fas fa-times"></i></button>
-        <h2 style="margin-bottom: 1rem;">Share This Verse</h2>
-        <img class="image-preview" alt="Verse preview" />
-        <div class="dialog-buttons">
-          <button class="download-image">
-            <i class="fas fa-download"></i>
-            Download
-          </button>
-          <button class="share-image">
-            <i class="fas fa-share-alt"></i>
-            Share
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Toast Notification -->
-    <div class="toast">
-      <i class="fas fa-check-circle"></i>
-      <span class="toast-message">Copied to clipboard!</span>
-    </div>
-
-    <!-- Verse History -->
-    <div class="verse-history">
-      <div class="verse-history-header">
-        <h2 class="history-title">
-          <i class="fas fa-scroll"></i>
-          Previous Verses
-        </h2>
-        <!-- <a href="#" class="view-all">View all</a> -->
-      </div>
-
-      <div class="verse-cards">
-        {{ range .PrevEntries }}
-          <a href="/verse/{{ .Date }}" class="daily-verse-link">
-            <div class="verse-card">
-              <div class="verse-card-date">{{ .Date }}</div>
-              <div class="verse-card-chapter">{{ .Title }}</div>
-              <p>
-                {{ range .Verse }}
-                  {{ . }}
-                {{ end }}
-              </p>
-            </div>
-          </a>
+      <p class="daily-verse-content" id="verseContent">
+        {{ range .CurEntry.Verse }}
+          {{ . }}
         {{ end }}
+      </p>
+      <div class="share-buttons">
+        <button class="share-button">
+          <i class="fas fa-share-alt"></i>
+          Share Text
+        </button>
+        <button class="share-as-image-button">
+          <i class="fas fa-image"></i>
+          Share as Image
+        </button>
       </div>
     </div>
-  </main>
+  </a>
+
+  <!-- Hidden element for image generation -->
+  <div id="verseForImage">
+    <div class="daily-verse-date"></div>
+    <div class="daily-verse-chapter"></div>
+    <p class="daily-verse-content"></p>
+    <div class="app-logo">
+      The <span class="app-name-highlight">Iron</span> Scriptures
+    </div>
+  </div>
+
+  <!-- Share Dialog -->
+  <div class="share-dialog">
+    <div class="share-dialog-content">
+      <button class="close-dialog"><i class="fas fa-times"></i></button>
+      <h2 style="margin-bottom: 1rem;">Share This Verse</h2>
+      <img class="image-preview" alt="Verse preview" />
+      <div class="dialog-buttons">
+        <button class="download-image">
+          <i class="fas fa-download"></i>
+          Download
+        </button>
+        <button class="share-image">
+          <i class="fas fa-share-alt"></i>
+          Share
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast">
+    <i class="fas fa-check-circle"></i>
+    <span class="toast-message">Copied to clipboard!</span>
+  </div>
+
+  <!-- Verse History -->
+  <div class="verse-history">
+    <div class="verse-history-header">
+      <h2 class="history-title">
+        <i class="fas fa-scroll"></i>
+        Previous Verses
+      </h2>
+      <!-- <a href="#" class="view-all">View all</a> -->
+    </div>
+
+    <div class="verse-cards">
+      {{ range .PrevEntries }}
+        <a href="/verse/{{ .Date }}" class="daily-verse-link">
+          <div class="verse-card">
+            <div class="verse-card-date">{{ .Date }}</div>
+            <div class="verse-card-chapter">{{ .Title }}</div>
+            <p>
+              {{ range .Verse }}
+                {{ . }}
+              {{ end }}
+            </p>
+          </div>
+        </a>
+      {{ end }}
+    </div>
+  </div>
 {{ end }}

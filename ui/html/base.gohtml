@@ -4,7 +4,7 @@
     <head>
       <meta charset="UTF-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <title>{{ template "title" . }} - The Iron Scripture</title>
+      <title>{{ template "title" . }} - The Iron Scriptures</title>
       <link
         href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
         rel="stylesheet"
@@ -17,12 +17,33 @@
       <!-- Top Navigation -->
       <nav class="top-nav">
         <div class="nav-container">
-          <h1 class="nav-title"><a href="/">The Iron Scripture</a></h1>
+          <h1 class="nav-title">
+            <a href="/"
+              >The <span class="app-name-highlight">Iron</span> Scriptures
+            </a>
+          </h1>
         </div>
       </nav>
 
       <!-- Main Content -->
-      {{ template "main" . }}
+      <main class="main-content">
+        <!-- Hero Image Section -->
+        <div class="hero-section">
+          <img
+            src="{{ assetPath "img/hero.png" }}"
+            alt="Powerful lifter"
+            class="hero-image"
+          />
+          <div class="hero-overlay">
+            <h1 class="hero-title">The Iron Scriptures</h1>
+            <p class="hero-description">
+              Daily wisdom from the sacred texts of gains and glory
+            </p>
+          </div>
+        </div>
+        <!-- Main Content -->
+        {{ template "main" . }}
+      </main>
     </body>
   </html>
 {{ end }}
