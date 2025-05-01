@@ -6,7 +6,7 @@ let verseBlobUrl = null
 document.addEventListener('DOMContentLoaded', () => {
   const shareDialog = document.querySelector('.share-dialog')
   addCloseDialogEventListener(shareDialog)
-  addShareButtonEventListener()
+  addShareButtonEventListener(shareDialog)
   addShareAsImageButtonEventListener(shareDialog)
   addShareImageButtonEventListener(shareDialog)
   addDownloadImageButtonEventListener()
@@ -14,6 +14,7 @@ document.addEventListener('DOMContentLoaded', () => {
 })
 
 const addCloseDialogEventListener = (shareDialog) => {
+  const closeDialogButton = document.querySelector('.close-dialog')
   if (!closeDialogButton) {
     return
   }
