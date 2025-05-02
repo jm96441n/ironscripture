@@ -1,0 +1,28 @@
+{{ define "main_verse" }}
+  <a href="/verse/{{ .Date }}" class="daily-verse-link">
+    <div class="daily-verse" id="dailyVerse">
+      <div class="daily-verse-date" id="verseDate">
+        {{ .Header }} •
+        {{ .Date }}
+      </div>
+      <div class="daily-verse-chapter" id="verseChapter">
+        {{ .Title }}
+      </div>
+      <p class="daily-verse-content" id="verseContent">
+        {{ range .Verse }}
+          {{ . }}
+        {{ end }}
+      </p>
+      <div class="share-buttons" data-html2canvas-ignore="true">
+        <button class="share-button">
+          <i class="fas fa-share-alt"></i>
+          Share Text
+        </button>
+        <button class="share-as-image-button">
+          <i class="fas fa-image"></i>
+          Share as Image
+        </button>
+      </div>
+    </div>
+  </a>
+{{ end }}
