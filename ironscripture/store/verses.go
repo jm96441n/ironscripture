@@ -17,7 +17,7 @@ type CreateVerseParams struct {
 var ErrNoRows = errors.New("no rows in result set")
 
 func (d DB) CreateVerse(ctx context.Context, params CreateVerseParams) error {
-	_, err := d.db.ExecContext(ctx, "INSERT INTO verses (date, title, verse, source_data) VALUES (?, ?, ?, ?)", params.Date, params.Title, params.Verse, params.SourceData)
+	_, err := d.db.ExecContext(ctx, "INSERT OR IGNORE INTO verses (date, title, verse, source_data) VALUES (?, ?, ?, ?)", params.Date, params.Title, params.Verse, params.SourceData)
 	if err != nil {
 		return err
 	}
