@@ -139,22 +139,8 @@ addShareAsImageButtonEventListener = (shareDialog) => {
 // Generate verse image
 async function generateVerseImage() {
   // Prepare the hidden element for capturing
-  const verseForImage = document.getElementById('verseForImage')
-  const dateEl = verseForImage.querySelector('.daily-verse-date')
-  const chapterEl = verseForImage.querySelector('.daily-verse-chapter')
-  const contentEl = verseForImage.querySelector('.daily-verse-content')
+  const verseForImage = document.getElementById('dailyVerse')
   const imagePreview = document.querySelector('.image-preview')
-
-  // Clone the text from the actual verse element
-  dateEl.textContent = document.getElementById('verseDate').textContent
-  chapterEl.textContent = document.getElementById('verseChapter').textContent
-  contentEl.textContent = document.getElementById('verseContent').textContent
-
-  // Make the hidden element visible temporarily for html2canvas
-  verseForImage.style.top = '0'
-  verseForImage.style.left = '0'
-  verseForImage.style.position = 'fixed'
-  verseForImage.style.zIndex = '-1'
 
   try {
     // Use html2canvas to create an image
@@ -163,6 +149,13 @@ async function generateVerseImage() {
       scale: 2, // Higher resolution
       logging: false,
       useCORS: true,
+      onclone: (clonedDoc) => {
+        const logoElement = document.createElement('div')
+        logoElement.className = 'app-logo'
+        logoElement.style.color = '#f5f5f5'
+        logoElement.innerHTML = `The <span class="app-name-highlight">Iron</span> Scriptures`
+        clonedDoc.getElementById('dailyVerse').append(logoElement)
+      },
     })
 
     canvasRef = canvas
@@ -181,10 +174,6 @@ async function generateVerseImage() {
   } catch (err) {
     console.error('Error generating image:', err)
     alert('Could not generate image. Please try again.')
-  } finally {
-    // Hide the element again
-    verseForImage.style.top = '-9999px'
-    verseForImage.style.left = '-9999px'
   }
 }
 
