@@ -72,6 +72,11 @@ func TestDB_CreateVerse_DuplicateCreation(t *testing.T) {
 	db, ctx := setupTestDB(t)
 	defer db.Close()
 
+	var originalCount int
+	err := db.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM verses").Scan(&originalCount)
+	if err != nil {
+		t.Fatalf("Failed to query verse count: %v", err)
+	}
 	// Insert first verse
 	params := CreateVerseParams{
 		Date:       "2025-04-27",
@@ -79,15 +84,35 @@ func TestDB_CreateVerse_DuplicateCreation(t *testing.T) {
 		Verse:      "Thou shalt squat deep, and thy quads shall grow mighty, and the temple of thy body shall be swole.",
 		SourceData: "# Quadricles 8:12\n\nThou shalt squat deep, and thy quads shall grow mighty, and the temple of thy body shall be swole.\n",
 	}
-	err := db.CreateVerse(ctx, params)
+	err = db.CreateVerse(ctx, params)
 	if err != nil {
 		t.Fatalf("Expected no error on first insert, got: %v", err)
 	}
 
+	var newCount int
+	err = db.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM verses").Scan(&newCount)
+	if err != nil {
+		t.Fatalf("Failed to query verse count: %v", err)
+	}
+
+	if newCount != originalCount+1 {
+		t.Fatalf("Expected verse count to increase by 1, got %d", newCount-originalCount)
+	}
+
 	// Try to insert the same verse again
 	err = db.CreateVerse(ctx, params)
-	if err == nil {
+	if err != nil {
 		t.Fatal("Expected error on duplicate insert, got nil")
+	}
+
+	var afterDupeInsertCount int
+	err = db.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM verses").Scan(&afterDupeInsertCount)
+	if err != nil {
+		t.Fatalf("Failed to query verse count: %v", err)
+	}
+
+	if newCount != afterDupeInsertCount {
+		t.Fatalf("Expected verse count to remain the same after duplicate insert, got %d", afterDupeInsertCount-newCount)
 	}
 }
 
