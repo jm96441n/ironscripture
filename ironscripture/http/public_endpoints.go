@@ -92,19 +92,6 @@ func buildPageVerse(content, date string) PageVerseData {
 	return verse
 }
 
-type HomePageData struct {
-	CurEntry    PageVerseData
-	PrevEntries []PageVerseData
-}
-
-type PageVerseData struct {
-	Date       string
-	Title      string
-	Verse      []string
-	PrevExists bool
-	NextExists bool
-}
-
 func (a App) showVerseHandler(w http.ResponseWriter, r *http.Request) {
 	logger := a.logger.With("handler", "showVerseHandler")
 	var pd PageVerseData

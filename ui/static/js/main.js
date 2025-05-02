@@ -24,7 +24,7 @@ const addCloseDialogEventListener = (shareDialog) => {
   })
 }
 
-addShareButtonEventListener = () => {
+const addShareButtonEventListener = () => {
   const shareButton = document.querySelector('.share-button')
   if (!shareButton) {
     return
@@ -67,7 +67,7 @@ addShareButtonEventListener = () => {
 }
 
 // Fallback function to copy text to clipboard
-fallbackShare = (shareData) => {
+const fallbackShare = (shareData) => {
   // Create a textarea to copy text
   const textarea = document.createElement('textarea')
   textarea.value = `${shareData.text}\n${shareData.url}`
@@ -77,10 +77,10 @@ fallbackShare = (shareData) => {
 
   try {
     document.execCommand('copy')
-    alert('Verse copied to clipboard!')
+    showToast('Verse copied to clipboard!')
   } catch (err) {
     console.error('Failed to copy:', err)
-    alert('Could not share verse. Please try again.')
+    showToast('Could not share verse. Please try again.', 'error')
   }
 
   document.body.removeChild(textarea)
@@ -121,7 +121,7 @@ fallbackClipboardCopy = (shareDialog) => {
   }
 }
 
-addShareAsImageButtonEventListener = (shareDialog) => {
+const addShareAsImageButtonEventListener = (shareDialog) => {
   const shareAsImageButton = document.querySelector('.share-as-image-button')
   if (!shareAsImageButton) {
     return
@@ -173,12 +173,12 @@ async function generateVerseImage() {
     }, 'image/png')
   } catch (err) {
     console.error('Error generating image:', err)
-    alert('Could not generate image. Please try again.')
+    showToast('Could not generate image. Please try again.', 'error')
   }
 }
 
 // Download image function
-addDownloadImageButtonEventListener = () => {
+const addDownloadImageButtonEventListener = () => {
   const downloadImageButton = document.querySelector('.download-image')
   if (!downloadImageButton) {
     return
@@ -196,7 +196,7 @@ addDownloadImageButtonEventListener = () => {
 }
 
 // Share image function
-addShareImageButtonEventListener = (shareDialog) => {
+const addShareImageButtonEventListener = (shareDialog) => {
   const downloadImageButton = document.querySelector('.download-image')
   const shareImageButton = document.querySelector('.share-image')
   if (!shareImageButton || !downloadImageButton) {
@@ -265,7 +265,7 @@ const copyToClipboard = (shareDialog) => {
 }
 
 // Show toast notification
-showToast = (message, type = 'success') => {
+const showToast = (message, type = 'success') => {
   const toast = document.querySelector('.toast')
   const toastMessage = document.querySelector('.toast-message')
 
@@ -278,7 +278,7 @@ showToast = (message, type = 'success') => {
   }, 3000)
 }
 
-addReloadButtonEventListener = () => {
+const addReloadButtonEventListener = () => {
   // Get the reload button element
   const reloadButton = document.getElementById('reload-button')
   if (!reloadButton) {

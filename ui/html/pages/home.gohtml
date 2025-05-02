@@ -1,61 +1,12 @@
 {{ define "title" }}Iron Scripture{{ end }}
 {{ define "main" }}
   <!-- Daily Verse -->
-  <a href="/verse/{{ .CurEntry.Date }}" class="daily-verse-link">
-    <div class="daily-verse" id="dailyVerse">
-      <div class="daily-verse-date" id="verseDate">
-        Today's Wisdom •
-        {{ .CurEntry.Date }}
-      </div>
-      <div class="daily-verse-chapter" id="verseChapter">
-        {{ .CurEntry.Title }}
-      </div>
-      <p class="daily-verse-content" id="verseContent">
-        {{ range .CurEntry.Verse }}
-          {{ . }}
-        {{ end }}
-      </p>
-      <div class="share-buttons" data-html2canvas-ignore="true">
-        <button class="share-button">
-          <i class="fas fa-share-alt"></i>
-          Share Text
-        </button>
-        <button class="share-as-image-button">
-          <i class="fas fa-image"></i>
-          Share as Image
-        </button>
-      </div>
-    </div>
-  </a>
+  {{ template "main_verse" mainVerse .CurEntry "Today's Wisdom" }}
 
-  <!-- Hidden element for image generation -->
-  <div id="verseForImage">
-    <div class="daily-verse-date"></div>
-    <div class="daily-verse-chapter"></div>
-    <p class="daily-verse-content"></p>
-    <div class="app-logo">
-      The <span class="app-name-highlight">Iron</span> Scriptures
-    </div>
-  </div>
 
   <!-- Share Dialog -->
-  <div class="share-dialog">
-    <div class="share-dialog-content">
-      <button class="close-dialog"><i class="fas fa-times"></i></button>
-      <h2 style="margin-bottom: 1rem;">Share This Verse</h2>
-      <img class="image-preview" alt="Verse preview" />
-      <div class="dialog-buttons">
-        <button class="download-image">
-          <i class="fas fa-download"></i>
-          Download
-        </button>
-        <button class="share-image">
-          <i class="fas fa-share-alt"></i>
-          Share
-        </button>
-      </div>
-    </div>
-  </div>
+  {{ template "share_dialog" }}
+
 
   <!-- Toast Notification -->
   <div class="toast">
