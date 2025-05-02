@@ -1,9 +1,9 @@
 [Unit]
-Description=Run Iron Scripture verse generation daily at midnight
+Description=Run Iron Scripture verse generation daily at midnight EST (05:00 UTC)
 After=network.target
 
 [Timer]
-OnCalendar=*-*-* 00:00:00
+OnCalendar=*-*-* 05:00:00
 Persistent=true
 RandomizedDelaySec=300
 
