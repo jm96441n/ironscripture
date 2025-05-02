@@ -99,7 +99,7 @@ func TestDB_CreateVerse_DuplicateCreation(t *testing.T) {
 		t.Fatalf("Expected verse count to increase by 1, got %d", newCount-originalCount)
 	}
 
-	// Try to insert the same verse again
+	// Try to insert the same verse again, should be no error as we use insert or ignore
 	err = db.CreateVerse(ctx, params)
 	if err != nil {
 		t.Fatal("Expected error on duplicate insert, got nil")
