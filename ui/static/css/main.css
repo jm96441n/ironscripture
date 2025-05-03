@@ -766,3 +766,103 @@ body {
 .daily-verse-link {
   text-decoration: none;
 }
+
+/* Social Media Section */
+.social-section {
+  background-color: var(--darker-gray);
+  border-radius: 12px;
+  padding: 2rem;
+  margin-bottom: 2.5rem;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+  text-align: center;
+}
+
+.social-title {
+  font-size: 1.3rem;
+  font-weight: 800;
+  margin-bottom: 1.5rem;
+  position: relative;
+  display: inline-block;
+}
+
+.social-title::after {
+  content: '';
+  position: absolute;
+  height: 3px;
+  width: 40px;
+  background-color: var(--primary-color);
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.social-description {
+  font-size: 1.1rem;
+  color: var(--secondary-text);
+  margin-bottom: 1.5rem;
+  max-width: 500px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.social-links {
+  display: flex;
+  justify-content: center;
+  gap: 1.5rem;
+}
+
+.social-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-decoration: none;
+  color: var(--light-text);
+  transition: all 0.2s ease;
+  padding: 1rem;
+  width: 120px;
+  border-radius: 8px;
+}
+
+.social-link:hover {
+  transform: translateY(-5px);
+}
+
+.social-link.bluesky {
+  background-color: rgba(29, 161, 242, 0.15);
+}
+
+.social-link.bluesky:hover {
+  background-color: rgba(29, 161, 242, 0.25);
+}
+
+.social-link.instagram {
+  background-color: rgba(225, 48, 108, 0.15);
+}
+
+.social-link.instagram:hover {
+  background-color: rgba(225, 48, 108, 0.25);
+}
+
+.social-icon {
+  font-size: 2rem;
+  margin-bottom: 0.5rem;
+}
+
+.social-link.bluesky .social-icon {
+  color: var(--bluesky-color);
+}
+
+.social-link.instagram .social-icon {
+  color: var(--instagram-color);
+}
+
+.social-name {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.social-handle {
+  font-size: 0.8rem;
+  color: var(--secondary-text);
+  margin-top: 0.2rem;
+}
