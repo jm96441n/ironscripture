@@ -1,4 +1,4 @@
-package jobs
+package queue
 
 import (
 	"context"
@@ -11,40 +11,51 @@ import (
 
 const (
 	queueGroup = "ironscripture-workers"
-
-	verseSubject = "ironscripture.verses.generate" // For generating new verses
 )
 
-// Define subjects to listen on
-var subjects = []string{
-	verseSubject,
+type jobExecutor interface {
+	Run(ctx context.Context, body []byte) error
 }
 
-type QueueReader struct {
-	natsClient  *NATSClient
-	logger      *slog.Logger
-	subs        []*nats.Subscription
-	mu          sync.Mutex
-	newVerseJob GenerateVerseJob
+var jobRegistry = &sync.Map{}
+
+func RegisterJob(subject string, job jobExecutor) {
+	jobRegistry.Store(subject, job)
 }
 
-func NewQueueReader(logger *slog.Logger, verseJob GenerateVerseJob) (*QueueReader, error) {
+type Queue struct {
+	natsClient *NATSClient
+	logger     *slog.Logger
+	subs       []*nats.Subscription
+	mu         sync.Mutex
+}
+
+func New(logger *slog.Logger) (*Queue, error) {
 	natsClient, err := NewNATSClient(logger)
 	if err != nil {
 		return nil, err
 	}
 
-	return &QueueReader{
-		natsClient:  natsClient,
-		logger:      logger.With("component", "queue_reader"),
-		subs:        make([]*nats.Subscription, 0),
-		newVerseJob: verseJob,
+	return &Queue{
+		natsClient: natsClient,
+		logger:     logger.With("component", "queue_reader"),
+		subs:       make([]*nats.Subscription, 0),
 	}, nil
 }
 
-func (q *QueueReader) Run(ctx context.Context) error {
+func (q *Queue) RunReader(ctx context.Context) error {
 	logger := q.logger.With("component", "queue_initializer")
 	logger.InfoContext(ctx, "initializing queue reader")
+
+	subjects := make([]string, 0)
+	jobRegistry.Range(func(key, _ interface{}) bool {
+		subject, ok := key.(string)
+		if !ok {
+			panic("Non string key in job registry")
+		}
+		subjects = append(subjects, subject)
+		return true
+	})
 
 	// Start listening on queues with the ironscripture-workers group
 	err := q.StartListening(ctx, subjects, queueGroup, func(msg *nats.Msg) {
@@ -53,18 +64,11 @@ func (q *QueueReader) Run(ctx context.Context) error {
 			slog.String("data", string(msg.Data)))
 
 		// Process message based on subject
-		switch msg.Subject {
-		case verseSubject:
-			// Handle verse generation request
-			logger.InfoContext(ctx, "processing verse generation request")
-			err := q.newVerseJob.newVerse(ctx)
-			if err != nil {
-				logger.ErrorContext(ctx, "failed to generate verse", slog.Any("error", err))
-			}
-
-		default:
-			logger.WarnContext(ctx, "unknown subject", slog.String("subject", msg.Subject))
+		job, ok := q.getJob(ctx, msg.Subject)
+		if !ok {
+			return
 		}
+		job.Run(ctx, msg.Data)
 	})
 	if err != nil {
 		logger.ErrorContext(ctx, "failed to start listening on queues", slog.Any("error", err))
@@ -79,8 +83,24 @@ func (q *QueueReader) Run(ctx context.Context) error {
 	return nil
 }
 
+func (qr *Queue) getJob(ctx context.Context, subject string) (jobExecutor, bool) {
+	mapJob, ok := jobRegistry.Load(subject)
+	if !ok {
+		qr.logger.WarnContext(ctx, "unknown subject", slog.String("subject", subject))
+		return nil, false
+	}
+
+	job, ok := mapJob.(jobExecutor)
+	if !ok {
+		qr.logger.WarnContext(ctx, "unknown type in map", slog.String("type", fmt.Sprintf("%T", job)))
+		return nil, false
+	}
+
+	return job, true
+}
+
 // StartListening subscribes to subjects and starts processing messages
-func (qr *QueueReader) StartListening(ctx context.Context, subjects []string, queueGroup string, handler nats.MsgHandler) error {
+func (qr *Queue) StartListening(ctx context.Context, subjects []string, queueGroup string, handler nats.MsgHandler) error {
 	qr.mu.Lock()
 	defer qr.mu.Unlock()
 
@@ -125,22 +145,8 @@ func (qr *QueueReader) StartListening(ctx context.Context, subjects []string, qu
 	return nil
 }
 
-// GetQueueStats returns statistics about the connected queues
-func (qr *QueueReader) GetQueueStats() map[string]interface{} {
-	stats := qr.natsClient.conn.Stats()
-
-	return map[string]interface{}{
-		"in_msgs":     stats.InMsgs,
-		"out_msgs":    stats.OutMsgs,
-		"in_bytes":    stats.InBytes,
-		"out_bytes":   stats.OutBytes,
-		"reconnects":  stats.Reconnects,
-		"connections": 1,
-	}
-}
-
 // Close unsubscribes from all subscriptions and closes the NATS connection
-func (qr *QueueReader) Close() {
+func (qr *Queue) Close() {
 	qr.mu.Lock()
 	defer qr.mu.Unlock()
 

@@ -1,0 +1,87 @@
+# The Iron Scriptures: Bible Verses of the Meathead
+
+## Task:
+Create a verse from "The Iron Scriptures" a religious text for gym enthusiasts. Choose a chapter from the list below and craft a verse that captures both biblical style and gym culture. Each verse should include references to the gym deities and reflect the specific theme of the chosen chapter.
+
+## Response Format:
+```
+# [Chapter Name] [Chapter]:[Verse]
+
+[Verse text that mimics biblical language while incorporating gym terminology and references to the pantheon of gym deities.]
+```
+
+## Style Guidelines:
+- **Old Testament chapters**: Use authoritative, commanding language with "thou/thee/thy" pronouns. Include consequences for those who stray from the path of gains.
+- **New Testament chapters**: Use more inspirational, encouraging language focused on personal transformation and community.
+- **Verse Length**: 2-3 sentences that capture the essence of the chapter's theme.
+- **Tone**: Balance reverence (as in biblical texts) with humor appropriate to gym culture.
+
+## Example Verse:
+```
+Genesis of Gains 1:5
+"And Brodin looked upon the barren gym and said, 'Let there be weights,' and there were dumbbells and plates of iron. He separated the lifters from the cardio-worshippers, calling the lifters blessed and the excessive cardio-doers misguided. And Brodin saw that the gains were good, and thus the first day of training was complete."
+```
+
+## Gym Pantheon Reference:
+- Brodin - Brodin is the primary deity in the playful "religion" known as the "Swoly Bible" or "Iron Path" followed by dedicated gym enthusiasts. According to gym mythology, Brodin is the god of strength, muscle, and gains who watches over lifters and blesses them with "gains" when they remain dedicated to their training.
+- Wheymen (or Whey-men) - The deity who blesses protein consumption and proper nutrition
+- Massthetics - The god of aesthetic bodybuilding who governs symmetry and proportion
+- Swoliosis - The trickster god who causes imbalanced physiques when lifters neglect certain muscle groups
+- Gainzilla - The titan of pure strength and power who inspires powerlifters
+- The Iron Maidens - Goddesses who represent female strength and empowerment in the gym
+- Brometheus - The deity who brought the sacred knowledge of lifting to humanity
+- Lifthulu - An ancient one who represents the deepest, most primitive urges to lift heavy objects
+- Flextor - God of the pump and muscle fullness
+- Olympus - The pantheon of classic bodybuilders who achieved godlike physiques
+- Creatinus - The deity of supplementation who blesses those who remain consistent with their creatine intake
+- Benchiathan - The ancient beast who governs the sacred bench press and chest development
+- Cardio-Cthulhu - The dreaded entity that steals gains if cardio is performed excessively
+- The Swolfather - The paternal figure who watches over all dedicated lifters
+- Brosiris - The god who judges one's form in the afterlife, determining if you'll enter Swolhalla
+- Odin-lift - The all-spotter who grants wisdom about proper lifting technique
+- Squat-thulu - The many-legged ancient one who demands tribute in the form of proper depth
+- Anabolus - The deity of growth who blesses those who eat in surplus
+- Cutdusa - The goddess whose gaze turns fat into stone-hard muscle definition
+- Thoracicles - The hero deity of back development and proper posture
+- Vestaloci - The vein goddess who rewards those with low body fat percentage
+- The Quad Father - Patron saint of leg development who punishes those who skip leg day
+
+## Chapters:
+
+### Old Testament
+ - Genesis of Gains - The creation of the first gym and the founding principles of exercise
+ - Exodumbbell - The journey from weakness to strength
+ - Leviticus of Lifts - The proper form and technique laws
+ - Numbers of Nutrition - Counting macros and nutritional guidelines
+ - Deuteronomy of Discipline - Second telling of the commandments of consistency
+ - The Book of Broshua - Conquering plateaus and claiming new PRs
+ - Flexodus - The exodus from dad bod to six-pack
+ - Reps - The cycle of resistance and growth
+ - First Kings of the Kettlebell - The reign of the functional training monarchs
+ - Second Kings of the Kettlebell - The continuation of functional strength rulers
+ - Ironicles - The complete history of weightlifting
+ - Psalms of the Pump - Poetic praise for the sacred feeling of muscle engagement
+ - Proverbs of Protein - Wisdom about nutrition and recovery
+ - Ecclesiastes of Endurance - Reflections on the long journey of fitness
+### New Testament
+ - The Gospel According to Swoluke - The teachings of the messiah of muscle
+ - The Gospel According to Mass - The bulking philosophy
+ - The Gospel According to Clark - The cutting philosophy
+ - The Gospel According to Bro-hn - The balance of strength and aesthetics
+ - Acts of the Spotters - Stories of those who support others on their journey
+ - Quadrinthians - Letters to the leg day faithful
+ - Delts - Guidance for shoulder development
+ - Philippians of Fitness - Joy in the journey of physical development
+ - Colossians of Cardio - Endurance training principles
+ - Thighsalonians - Dedicated to leg development
+ - Abdominations - The sacred scrolls of core strength
+ - Treadmilus - Wisdom for the cardio faithful
+ - Hebrews of HIIT - High Intensity Interval Training principles
+ - Gains of James - Practical advice for real-world muscle building
+ - Revelation of Recovery - The importance of rest and regeneration
+ - Lamentations of Leg Day - Sacred suffering of the lower body faithful
+
+## Additional Instructions:
+- Focus on chapters that haven't been chosen recently. Recent chapters were: %q
+- Incorporate at least one reference to a gym deity.
+- Include a moral or lesson related to gym discipline, technique, or nutrition.

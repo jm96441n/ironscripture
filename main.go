@@ -2,15 +2,18 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"github.com/jm96441n/ironscripture/ironscripture"
 	srv "github.com/jm96441n/ironscripture/ironscripture/http"
 	"github.com/jm96441n/ironscripture/ironscripture/jobs"
+	"github.com/jm96441n/ironscripture/ironscripture/queue"
 	"github.com/jm96441n/ironscripture/ironscripture/store"
 	"github.com/jm96441n/ironscripture/metrics"
 	"github.com/jm96441n/ironscripture/migrations"
@@ -108,19 +111,25 @@ func main() {
 
 	client := ironscripture.NewClaudeClient(logger)
 
-	verseJob := jobs.NewGenerateVerseJob(db, logger, client)
-
-	queReader, err := jobs.NewQueueReader(logger, verseJob)
+	queReader, err := queue.New(logger)
 	if err != nil {
 		logger.ErrorContext(ctx, "Error creating queue reader", slog.Any("err", err))
 		os.Exit(1)
 	}
 
+	verseJob := jobs.NewGenerateVerseJob(db, logger, client)
+	queue.RegisterJob(verseJob.Subject(), verseJob)
+
 	eg, ctx := errgroup.WithContext(ctx)
+
+	eg.Go(func() error {
+		seedPastData(logger, db, client)
+		return nil
+	})
 
 	// Initialize queue reader
 	eg.Go(func() error {
-		return queReader.Run(ctx)
+		return queReader.RunReader(ctx)
 	})
 
 	a, err := srv.NewApp(logger, db, ui.TemplateFS)
@@ -151,4 +160,53 @@ func main() {
 	})
 	eg.Wait()
 	os.Exit(0)
+}
+
+func seedPastData(logger *slog.Logger, db store.DB, client ironscripture.ClaudeClient) {
+	prompt := string(jobs.PromptBytes)
+
+	endDate, err := time.Parse("2006-01-02", "2025-03-25")
+	if err != nil {
+		panic("oh no")
+	}
+	curDate, err := time.Parse("2006-01-02", "2025-05-02")
+	if err != nil {
+		panic("oh no")
+	}
+	for curDate.After(endDate) {
+		recentTitles, err := db.ListRecentTitles(context.Background(), 10)
+		if err != nil {
+			logger.ErrorContext(context.Background(), "Error listing recent titles", slog.Any("err", err))
+			continue
+		}
+		// titlesPrimpt := fmt.Sprintf(prompt, strings.Join(recentTitles, ","))
+		// fmt.Println(titlesPrimpt)
+		body, err := client.GetClaudeResponse(context.Background(), fmt.Sprintf(prompt, strings.Join(recentTitles, ",")))
+		if err != nil {
+			logger.ErrorContext(context.Background(), "Error generating message", slog.Any("err", err))
+			continue
+		}
+		dateString := curDate.Format("2006-01-02")
+
+		title, verse := parseBody(body)
+
+		err = db.UpdateVerse(context.Background(), store.CreateVerseParams{
+			Date:       dateString,
+			Title:      title,
+			Verse:      verse,
+			SourceData: body,
+		})
+		if err != nil {
+			logger.ErrorContext(context.Background(), "Error creating verse", slog.Any("err", err))
+			continue
+		}
+		logger.InfoContext(context.Background(), "Generated message", slog.String("date", dateString), slog.String("message", body))
+		curDate = curDate.Add(-24 * time.Hour)
+	}
+}
+
+func parseBody(body string) (string, string) {
+	lines := strings.Split(body, "\n")
+	title, _ := strings.CutPrefix(lines[0], "# ")
+	return title, strings.Join(lines[1:], "\n")
 }
