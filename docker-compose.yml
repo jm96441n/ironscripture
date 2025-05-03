@@ -10,6 +10,10 @@ services:
       - COLLECTOR_ENDPOINT=collector:4317
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - NATS_ENDPOINT=nats://nats:4222
+      - BLUESKY_HANDLE=${BLUESKY_HANDLE:-admin.local}
+      - BLUESKY_PASSWORD=${BLUESKY_PASSWORD:-admin}
+      - BLUESKY_API_HOST=http://pds:3000
+      - BLUESKY_ENABLED=true
     volumes:
       - .:/go/src/app
       - ./data:/appdata
@@ -35,7 +39,6 @@ services:
       - ./infra/otel/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml
     networks:
       - app-network
-
 networks:
   app-network:
     driver: bridge
