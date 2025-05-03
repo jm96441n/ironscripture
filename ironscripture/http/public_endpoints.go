@@ -23,8 +23,11 @@ func (a App) AppRoutes() http.Handler {
 
 	// Create a file server handler
 	fileServer := http.FileServer(http.FS(fsys))
-	router.Handle("GET /dist/", http.StripPrefix("/dist", fileServer))
 	routes := []route{
+		{
+			path:    "GET /dist/",
+			handler: http.StripPrefix("/dist", fileServer).(http.HandlerFunc),
+		},
 		{
 			path:    "GET /health",
 			handler: a.healthHandler,
@@ -76,6 +79,8 @@ func (a App) homeHandler(w http.ResponseWriter, r *http.Request) {
 		a.serverError(w, r, err)
 		return
 	}
+
+	logger.InfoContext(r.Context(), "serving home page")
 
 	a.render(w, r, http.StatusOK, "home.gohtml", pageData)
 }
