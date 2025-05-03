@@ -82,6 +82,7 @@ Genesis of Gains 1:5
  - Lamentations of Leg Day - Sacred suffering of the lower body faithful
 
 ## Additional Instructions:
-- Focus on chapters that haven't been chosen recently. Recent chapters were: %q
+- The recently chosen chapters were: %q
+- Please avoid these chapters and prioritize chapters that haven't been selected recently.
 - Incorporate at least one reference to a gym deity.
 - Include a moral or lesson related to gym discipline, technique, or nutrition.
