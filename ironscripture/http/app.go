@@ -17,7 +17,7 @@ import (
 
 type verseStore interface {
 	CreateVerse(ctx context.Context, verse store.CreateVerseParams) error
-	ListVerses(ctx context.Context, assignFn func(date, title, verse string)) error
+	ListVerses(ctx context.Context, assignFn func(date, title, verse string), order store.ListOrdering) error
 	GetVerse(ctx context.Context, dateString string, assignFn func(date, title, verse string)) error
 	VerseExists(ctx context.Context, dateString string) (bool, error)
 }
