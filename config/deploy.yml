@@ -65,5 +65,9 @@ accessories:
       secret:
         - HONEYCOMB_API_KEY
     port: '127.0.0.1:4317:4317' # OTLP gRPC receiver
+    options:
+      user: 10001:988
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
     files:
       - ./infra/otel/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml

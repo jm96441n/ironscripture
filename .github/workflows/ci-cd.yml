@@ -19,6 +19,7 @@ jobs:
       packer_changes: ${{ steps.filter.outputs.packer }}
       terraform_changes: ${{ steps.filter.outputs.terraform }}
       infrastructure_changes: ${{ steps.filter.outputs.infrastructure }}
+      otel_config_changes: ${{ steps.filter.outputs.otel_config }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -37,6 +38,8 @@ jobs:
               - 'infra/terraform/**'
             infrastructure:
               - 'infra/**'
+            otel_config:
+              - 'infra/otel/otel-collector-config.yaml'
 
   packer-build:
     name: Build Packer Image
@@ -441,6 +444,15 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
           BLUESKY_PASSWORD: ${{ secrets.BLUESKY_PASSWORD }}
+          SERVER_IP: ${{ vars.SERVER_IP }}
+
+      - name: Reboot OTEL Collector if Config Changed
+        if: needs.detect-changes.outputs.otel_config_changes == 'true'
+        run: |
+          echo "OTEL collector configuration has changed, rebooting collector..."
+          kamal accessory reboot collector
+        env:
+          KAMAL_REGISTRY_PASSWORD: ${{ secrets.KAMAL_REGISTRY_PASSWORD }}
           SERVER_IP: ${{ vars.SERVER_IP }}
 
   cleanup:

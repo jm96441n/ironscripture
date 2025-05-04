@@ -28,6 +28,7 @@ services:
 
   collector:
     image: otel/opentelemetry-collector-contrib:0.118.0
+    user: '10001:978' # otel user ID:docker group ID
     environment:
       - HONEYCOMB_API_KEY=${HONEYCOMB_API_KEY}
     ports:
@@ -36,6 +37,8 @@ services:
       - '4318:4318' # OTLP http receiver
     volumes:
       - ./infra/otel/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker/containers/:/var/lib/docker/containers
     networks:
       - app-network
 networks:
