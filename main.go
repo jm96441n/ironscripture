@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -136,10 +135,6 @@ func main() {
 		return queReader.RunReader(ctx)
 	})
 
-	eg.Go(func() error {
-		return backpostToBluesky(ctx, logger, db, blueSkyClient)
-	})
-
 	a, err := srv.NewApp(logger, db, ui.TemplateFS)
 	if err != nil {
 		logger.ErrorContext(ctx, "Error creating app", slog.Any("err", err))
@@ -177,45 +172,4 @@ func getEnvOrDefault(key, defaultValue string) string {
 		return defaultValue
 	}
 	return value
-}
-
-type verseT struct {
-	date  string
-	title string
-	verse string
-}
-
-func backpostToBluesky(ctx context.Context, logger *slog.Logger, db store.DB, blueskyClient *socials.BlueSkyClient) error {
-	var verses []verseT
-	err := db.ListVerses(ctx, func(date, title, verse string) {
-		v := verseT{
-			date:  date,
-			title: title,
-			verse: verse,
-		}
-		verses = append(verses, v)
-	}, store.Asc)
-	if err != nil {
-		return err
-	}
-
-	for _, v := range verses {
-		dateString, title, verse := v.date, v.title, v.verse
-		// Format post with title and verse, ensuring the URL is properly separated for facet parsing
-		linkURL := fmt.Sprintf("https://ironscripture.com/verse/%s", dateString)
-		postContent := fmt.Sprintf("%s\n%s\nRead more at %s",
-			title,
-			verse,
-			linkURL) // Make sure the URL is a separate token for facet detection
-
-		if err := blueskyClient.Post(ctx, postContent); err != nil {
-			logger.ErrorContext(ctx, "Error posting to Bluesky", slog.Any("err", err))
-			// Don't return the error, as we don't want to fail the job if social posting fails
-		} else {
-			logger.InfoContext(ctx, "Posted to Bluesky", slog.String("date", dateString), slog.String("title", title))
-		}
-	}
-
-	logger.InfoContext(ctx, "finished posting to Bluesky")
-	return nil
 }

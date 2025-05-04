@@ -1,6 +1,9 @@
 # otel-collector-config.yaml
 
 receivers:
+  docker_stats:
+    endpoint: unix:///var/run/docker.sock
+    collection_interval: 10s
   otlp:
     protocols:
       grpc:
@@ -13,14 +16,14 @@ processors:
 
 exporters:
   otlp:
-    endpoint: "api.honeycomb.io:443" # US instance
+    endpoint: 'api.honeycomb.io:443' # US instance
     headers:
-      "x-honeycomb-team": ${env:HONEYCOMB_API_KEY}
+      'x-honeycomb-team': ${env:HONEYCOMB_API_KEY}
   otlp/metrics:
-    endpoint: "api.honeycomb.io:443" # US instance
+    endpoint: 'api.honeycomb.io:443' # US instance
     headers:
-      "x-honeycomb-dataset": "ironscripture"
-      "x-honeycomb-team": ${env:HONEYCOMB_API_KEY}
+      'x-honeycomb-dataset': 'ironscripture'
+      'x-honeycomb-team': ${env:HONEYCOMB_API_KEY}
 
 service:
   pipelines:
@@ -29,7 +32,7 @@ service:
       processors: [batch]
       exporters: [otlp]
     metrics:
-      receivers: [otlp]
+      receivers: [otlp, docker_stats]
       processors: [batch]
       exporters: [otlp/metrics]
     logs:
