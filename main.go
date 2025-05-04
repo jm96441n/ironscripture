@@ -194,7 +194,7 @@ func backpostToBluesky(ctx context.Context, logger *slog.Logger, db store.DB, bl
 			verse: verse,
 		}
 		verses = append(verses, v)
-	})
+	}, store.Asc)
 	if err != nil {
 		return err
 	}

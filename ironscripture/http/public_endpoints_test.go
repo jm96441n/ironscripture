@@ -24,7 +24,7 @@ type mockDB struct {
 	closeFn       func() error
 }
 
-func (m mockDB) ListVerses(ctx context.Context, fn func(date, title, verse string)) error {
+func (m mockDB) ListVerses(ctx context.Context, fn func(date, title, verse string), order store.ListOrdering) error {
 	return m.listVersesFn(ctx, fn)
 }
 

@@ -73,7 +73,7 @@ func (a App) homeHandler(w http.ResponseWriter, r *http.Request) {
 		}
 
 		pageData.PrevEntries = append(pageData.PrevEntries, v)
-	})
+	}, store.Desc)
 	if err != nil {
 		logger.ErrorContext(r.Context(), "Error listing verses", slog.Any("err", err))
 		a.serverError(w, r, err)

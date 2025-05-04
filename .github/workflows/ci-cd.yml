@@ -272,7 +272,7 @@ jobs:
               });
             }
             console.log('Updated SERVER_IP repository variable to: ' + process.env.VPS_IP);
-      
+
       - name: Mount volume with Ansible
         run: |
           # Run the volume mount playbook
@@ -440,6 +440,7 @@ jobs:
           KAMAL_REGISTRY_PASSWORD: ${{ secrets.KAMAL_REGISTRY_PASSWORD }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
+          BLUESKY_PASSWORD: ${{ secrets.BLUESKY_PASSWORD }}
           SERVER_IP: ${{ vars.SERVER_IP }}
 
   cleanup:
