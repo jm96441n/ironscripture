@@ -39,7 +39,7 @@ jobs:
             infrastructure:
               - 'infra/**'
             otel_config:
-              - 'infra/otel/otelcol-collector-config.yml'
+              - 'infra/otel/otel-collector-config.yaml'
 
   packer-build:
     name: Build Packer Image
@@ -445,7 +445,7 @@ jobs:
           HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
           BLUESKY_PASSWORD: ${{ secrets.BLUESKY_PASSWORD }}
           SERVER_IP: ${{ vars.SERVER_IP }}
-          
+
       - name: Reboot OTEL Collector if Config Changed
         if: needs.detect-changes.outputs.otel_config_changes == 'true'
         run: |
