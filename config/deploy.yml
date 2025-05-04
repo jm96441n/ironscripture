@@ -43,8 +43,11 @@ env:
   clear:
     COLLECTOR_ENDPOINT: ironscripture-collector:4317
     NATS_ENDPOINT: nats://ironscripture-nats:4222
+    BLUESKY_HANDLE: 'theironscriptures.bsky.social'
+    BLUESKY_ENABLED: true
   secret:
     - ANTHROPIC_API_KEY
+    - BLUESKY_PASSWORD
 
 ssh:
   # user: app

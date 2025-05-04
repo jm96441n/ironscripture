@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 )
 
 type CreateVerseParams struct {
@@ -50,8 +51,21 @@ func (d DB) ListRecentTitles(ctx context.Context, limit int) ([]string, error) {
 	return titles, nil
 }
 
-func (d DB) ListVerses(ctx context.Context, assignFn func(date, title, verse string)) error {
-	rows, err := d.db.QueryContext(ctx, "SELECT date, title, verse FROM verses ORDER BY date DESC")
+type ListOrdering string
+
+const (
+	Desc ListOrdering = "DESC"
+	Asc  ListOrdering = "ASC"
+)
+
+func (d DB) ListVerses(ctx context.Context, assignFn func(date, title, verse string), order ListOrdering) error {
+	base := "SELECT date, title, verse FROM verses ORDER BY date %s"
+	if !slices.Contains([]ListOrdering{Desc, Asc}, order) {
+		return errors.New("invalid order")
+	}
+
+	q := fmt.Sprintf(base, order)
+	rows, err := d.db.QueryContext(ctx, q)
 	if err != nil {
 		return err
 	}

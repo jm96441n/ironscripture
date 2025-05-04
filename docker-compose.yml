@@ -10,10 +10,9 @@ services:
       - COLLECTOR_ENDPOINT=collector:4317
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
       - NATS_ENDPOINT=nats://nats:4222
-      - BLUESKY_HANDLE=${BLUESKY_HANDLE:-admin.local}
-      - BLUESKY_PASSWORD=${BLUESKY_PASSWORD:-admin}
-      - BLUESKY_API_HOST=http://pds:3000
-      - BLUESKY_ENABLED=true
+      - BLUESKY_HANDLE=${BLUESKY_HANDLE}
+      - BLUESKY_PASSWORD=${BLUESKY_PASSWORD}
+      - BLUESKY_ENABLED=false
     volumes:
       - .:/go/src/app
       - ./data:/appdata

@@ -211,7 +211,7 @@ func TestDB_ListVerses(t *testing.T) {
 					verse:      verse,
 					sourceData: "# " + title + " \n\n" + verse,
 				})
-			})
+			}, Desc)
 			if err != nil {
 				t.Fatalf("Expected no error, got: %v", err)
 			}

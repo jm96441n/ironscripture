@@ -17,15 +17,15 @@ import (
 
 // Mock DB implementation for testing
 type mockDB struct {
-	listVersesFn  func(ctx context.Context, fn func(date, title, verse string)) error
+	listVersesFn  func(ctx context.Context, fn func(date, title, verse string), order store.ListOrdering) error
 	getVerseFn    func(ctx context.Context, dateString string, fn func(date, title, verse string)) error
 	createVerseFn func(ctx context.Context, params store.CreateVerseParams) error
 	verseExistsFn func(ctx context.Context, dateString string) (bool, error)
 	closeFn       func() error
 }
 
-func (m mockDB) ListVerses(ctx context.Context, fn func(date, title, verse string)) error {
-	return m.listVersesFn(ctx, fn)
+func (m mockDB) ListVerses(ctx context.Context, fn func(date, title, verse string), order store.ListOrdering) error {
+	return m.listVersesFn(ctx, fn, order)
 }
 
 func (m mockDB) GetVerse(ctx context.Context, dateString string, fn func(date, title, verse string)) error {
@@ -67,7 +67,7 @@ func TestAppRoutes(t *testing.T) {
 	t.Run("AppRoutes returns HTTP handler", func(t *testing.T) {
 		logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 		db := mockDB{
-			listVersesFn: func(ctx context.Context, fn func(date, title, verse string)) error {
+			listVersesFn: func(ctx context.Context, fn func(date, title, verse string), order store.ListOrdering) error {
 				return nil
 			},
 		}
@@ -89,7 +89,7 @@ func TestHomeHandler(t *testing.T) {
 
 	t.Run("renders current and previous entries with real templates", func(t *testing.T) {
 		db := mockDB{
-			listVersesFn: func(ctx context.Context, fn func(date, title, verse string)) error {
+			listVersesFn: func(ctx context.Context, fn func(date, title, verse string), order store.ListOrdering) error {
 				// Simulate 3 verses in DB - first becomes current, others become previous
 				fn("2025-04-26", "Flexodus 3:16", "Thou shalt not skip leg day")
 				fn("2025-04-27", "Gainesis 2:5", "On the fifth day, protein was created")
@@ -134,7 +134,7 @@ func TestHomeHandler(t *testing.T) {
 
 	t.Run("handles empty verses with real templates", func(t *testing.T) {
 		db := mockDB{
-			listVersesFn: func(ctx context.Context, fn func(date, title, verse string)) error {
+			listVersesFn: func(ctx context.Context, fn func(date, title, verse string), order store.ListOrdering) error {
 				// No verses
 				return nil
 			},
@@ -163,7 +163,7 @@ func TestHomeHandler(t *testing.T) {
 
 	t.Run("handles database error", func(t *testing.T) {
 		db := mockDB{
-			listVersesFn: func(ctx context.Context, fn func(date, title, verse string)) error {
+			listVersesFn: func(ctx context.Context, fn func(date, title, verse string), order store.ListOrdering) error {
 				return fs.ErrNotExist
 			},
 		}
@@ -188,7 +188,7 @@ func TestHealthHandler(t *testing.T) {
 
 	t.Run("returns 200 OK with JSON health status", func(t *testing.T) {
 		db := mockDB{
-			listVersesFn: func(ctx context.Context, fn func(date, title, verse string)) error {
+			listVersesFn: func(ctx context.Context, fn func(date, title, verse string), order store.ListOrdering) error {
 				return nil
 			},
 		}
@@ -233,7 +233,7 @@ func TestHealthHandler(t *testing.T) {
 
 	t.Run("can be called multiple times", func(t *testing.T) {
 		db := mockDB{
-			listVersesFn: func(ctx context.Context, fn func(date, title, verse string)) error {
+			listVersesFn: func(ctx context.Context, fn func(date, title, verse string), order store.ListOrdering) error {
 				return nil
 			},
 		}
