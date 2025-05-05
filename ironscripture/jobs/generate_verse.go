@@ -69,7 +69,7 @@ func (j GenerateVerseJob) Run(ctx context.Context, _ []byte) error {
 	recentTitles, err := j.db.ListRecentTitles(ctx, 10)
 	if err != nil {
 		logger.ErrorContext(ctx, "Error listing recent titles", slog.Any("err", err))
-		// ensure that the variable dosn't have garbage data
+		// ensure that the variable doesn't have garbage data
 		recentTitles = []string{}
 	}
 
