@@ -1,0 +1,188 @@
+package jobs
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"log/slog"
+	"testing"
+	"time"
+
+	_ "modernc.org/sqlite"
+
+	"github.com/jm96441n/ironscripture/ironscripture"
+	"github.com/jm96441n/ironscripture/ironscripture/store"
+	"github.com/jm96441n/ironscripture/migrations"
+	"github.com/jm96441n/ironscripture/test"
+)
+
+func TestGenerateVerseJob_Run_Success(t *testing.T) {
+	ctx := t.Context()
+	testCases := map[string]struct {
+		existingVerses   []store.CreateVerseParams
+		claudeResponse   string
+		verseCountChange int
+		expectedRecord   ironscripture.Verse
+		timeFn           func() time.Time
+	}{
+		"verse with date does not exist": {
+			existingVerses:   buildVerses(t, limit, "2025-05-23"),
+			verseCountChange: 1,
+			claudeResponse:   "# Flexodus 3:16\n\nThis is the text of the verse",
+			timeFn: func() time.Time {
+				tm, err := time.Parse("2006-01-02", "2025-05-24")
+				test.Ok(t, err, "failed to parse time")
+				return tm
+			},
+			expectedRecord: ironscripture.Verse{
+				Date:  "2025-05-24",
+				Title: "Flexodus 3:16",
+				Verse: "This is the text of the verse",
+			},
+		},
+		"verse with date exists, no new verse created": {
+			existingVerses:   buildVerses(t, limit, "2025-05-23"),
+			verseCountChange: 0,
+			claudeResponse:   "# Flexodus 3:16\n\nThis is the text of the verse",
+			timeFn: func() time.Time {
+				tm, err := time.Parse("2006-01-02", "2025-05-23")
+				test.Ok(t, err, "failed to parse time")
+				return tm
+			},
+		},
+		"we properly escape the verse text when claude adds extra text to the beginning": {
+			existingVerses:   buildVerses(t, limit, "2025-05-23"),
+			verseCountChange: 1,
+			claudeResponse:   "Let me create a response for you\n# Flexodus 3:16\n\nThis is the text of the verse",
+			timeFn: func() time.Time {
+				tm, err := time.Parse("2006-01-02", "2025-05-24")
+				test.Ok(t, err, "failed to parse time")
+				return tm
+			},
+			expectedRecord: ironscripture.Verse{
+				Date:  "2025-05-24",
+				Title: "Flexodus 3:16",
+				Verse: "This is the text of the verse",
+			},
+		},
+	}
+
+	for name, tc := range testCases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			db, logger, claude, bluesky := setupMocksForSuccessCase(t, ctx, tc.claudeResponse)
+			t.Cleanup(func() {
+				test.Ok(t, db.Close(), "failed to close db")
+			})
+
+			seed(t, ctx, db, tc.existingVerses)
+
+			originalVerseCount, err := db.GetVerseCount(ctx)
+			test.Ok(t, err, "failed to get verse count")
+
+			j := NewGenerateVerseJob(db, logger, claude, bluesky)
+			j.timeFn = tc.timeFn
+
+			test.Ok(t, j.Run(ctx, nil), "failed to run job")
+
+			currentVerseCount, err := db.GetVerseCount(ctx)
+			test.Ok(t, err, "failed to get verse count")
+
+			test.Assert(t, currentVerseCount == originalVerseCount+tc.verseCountChange, "expected verse count to change by %d, got %d", tc.verseCountChange, currentVerseCount-originalVerseCount)
+
+			if tc.verseCountChange > 0 {
+				dateString := tc.timeFn().Format("2006-01-02")
+				var newRecord ironscripture.Verse
+				err := db.GetVerse(ctx, dateString, func(date string, title string, verse string) {
+					newRecord.Date = date
+					newRecord.Title = title
+					newRecord.Verse = verse
+				})
+				test.Ok(t, err, "failed to get verse")
+				test.Assert(t, tc.expectedRecord == newRecord, fmt.Sprintf("got different records, want: %+v\ngot: %+v", tc.expectedRecord, newRecord))
+			}
+		})
+	}
+}
+
+func buildVerses(t *testing.T, n int, endDate string) []store.CreateVerseParams {
+	t.Helper()
+	tm, err := time.Parse("2006-01-02", endDate)
+	test.Ok(t, err, "failed to parse time")
+	verses := make([]store.CreateVerseParams, 0, n)
+	for day := range n {
+		currentDate := tm.AddDate(0, 0, -day)
+		dateString := currentDate.Format("2006-01-02")
+		verses = append(verses, store.CreateVerseParams{
+			Date:       dateString,
+			Title:      fmt.Sprintf("Flexodus %d:%d", day, day),
+			Verse:      "This is a verse",
+			SourceData: fmt.Sprintf("# %s\n\nThis is a verse", fmt.Sprintf("Flexodus %d:%d", day, day)),
+		})
+	}
+	return verses
+}
+
+func seed(t *testing.T, ctx context.Context, db store.DB, verses []store.CreateVerseParams) {
+	for _, v := range verses {
+		test.Ok(t, db.CreateVerse(ctx, v), "failed to create verse")
+	}
+}
+
+func setupTestDB(t *testing.T, ctx context.Context, logger *slog.Logger) store.DB {
+	t.Helper()
+	db, err := store.NewDB(ctx, logger, ":memory:")
+	test.Ok(t, err, "failed to create test db")
+
+	err = db.RunMigrations(ctx, logger, migrations.MigrationsFS)
+	test.Ok(t, err, "failed to run migrations")
+
+	return db
+}
+
+func setupMocksForSuccessCase(t *testing.T, ctx context.Context, claudeResponse string) (store.DB, *slog.Logger, mockClaude, mockSocialPoster) {
+	t.Helper()
+	logger := slog.New(slog.NewJSONHandler(io.Discard, nil))
+
+	db := setupTestDB(t, ctx, logger)
+
+	mClaude := mockClaude{
+		t: t,
+		getClaudeResponseFunc: func(ctx context.Context, prompt string) (string, error) {
+			return claudeResponse, nil
+		},
+	}
+
+	bsky := mockSocialPoster{
+		t: t,
+		postFunc: func(ctx context.Context, text string) error {
+			return nil
+		},
+	}
+
+	return db, logger, mClaude, bsky
+}
+
+type mockClaude struct {
+	t                     *testing.T
+	getClaudeResponseFunc func(ctx context.Context, prompt string) (string, error)
+}
+
+func (m mockClaude) GetClaudeResponse(ctx context.Context, prompt string) (string, error) {
+	if m.getClaudeResponseFunc == nil {
+		m.t.Fatal(m.t, "mockClaude.GetClaudeResponse not implemented")
+	}
+	return m.getClaudeResponseFunc(ctx, prompt)
+}
+
+type mockSocialPoster struct {
+	t        *testing.T
+	postFunc func(ctx context.Context, text string) error
+}
+
+func (m mockSocialPoster) Post(ctx context.Context, text string) error {
+	if m.postFunc == nil {
+		m.t.Fatal(m.t, "mockSocialPoster.Post not implemented")
+	}
+	return m.postFunc(ctx, text)
+}

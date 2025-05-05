@@ -39,7 +39,7 @@ jobs:
             infrastructure:
               - 'infra/**'
             otel_config:
-              - 'infra/otel/otel-collector-config.yaml'
+              - 'infra/otel/**'
 
   packer-build:
     name: Build Packer Image

@@ -17,14 +17,6 @@ type CreateVerseParams struct {
 
 var ErrNoRows = errors.New("no rows in result set")
 
-func (d DB) UpdateVerse(ctx context.Context, params CreateVerseParams) error {
-	_, err := d.db.ExecContext(ctx, "UPDATE verses SET title = ?, verse = ?, source_data = ? WHERE date = ?", params.Title, params.Verse, params.SourceData, params.Date)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
 func (d DB) CreateVerse(ctx context.Context, params CreateVerseParams) error {
 	_, err := d.db.ExecContext(ctx, "INSERT OR IGNORE INTO verses (date, title, verse, source_data) VALUES (?, ?, ?, ?)", params.Date, params.Title, params.Verse, params.SourceData)
 	if err != nil {
@@ -89,6 +81,15 @@ func (d DB) ListVerses(ctx context.Context, assignFn func(date, title, verse str
 	}
 
 	return nil
+}
+
+func (d DB) GetVerseCount(ctx context.Context) (int, error) {
+	var count int
+	err := d.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM verses").Scan(&count)
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
 }
 
 func (d DB) GetVerse(ctx context.Context, dateString string, assignFn func(date, title, verse string)) error {

@@ -5,13 +5,17 @@ import (
 	_ "embed"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/jm96441n/ironscripture/ironscripture/store"
 )
 
-const verseSubject = "ironscripture.verses.generate" // For generating new verses
+const (
+	verseSubject = "ironscripture.verses.generate" // For generating new verses
+	limit        = 10
+)
 
 type claude interface {
 	GetClaudeResponse(ctx context.Context, prompt string) (string, error)
@@ -29,6 +33,7 @@ type GenerateVerseJob struct {
 	logger       *slog.Logger
 	claudeClient claude
 	bluesky      socialPoster
+	timeFn       func() time.Time
 }
 
 func NewGenerateVerseJob(db store.DB, logger *slog.Logger, claudeClient claude, bluesky socialPoster) GenerateVerseJob {
@@ -37,6 +42,7 @@ func NewGenerateVerseJob(db store.DB, logger *slog.Logger, claudeClient claude, 
 		logger:       logger.With("component", "generate_verse_job"),
 		claudeClient: claudeClient,
 		bluesky:      bluesky,
+		timeFn:       time.Now,
 	}
 }
 
@@ -46,7 +52,7 @@ func (j GenerateVerseJob) Subject() string {
 
 func (j GenerateVerseJob) Run(ctx context.Context, _ []byte) error {
 	logger := j.logger
-	dateString := time.Now().Format("2006-01-02")
+	dateString := j.timeFn().Format("2006-01-02")
 
 	exists, err := j.db.VerseExists(ctx, dateString)
 	if err != nil {
@@ -63,6 +69,8 @@ func (j GenerateVerseJob) Run(ctx context.Context, _ []byte) error {
 	recentTitles, err := j.db.ListRecentTitles(ctx, 10)
 	if err != nil {
 		logger.ErrorContext(ctx, "Error listing recent titles", slog.Any("err", err))
+		// ensure that the variable doesn't have garbage data
+		recentTitles = []string{}
 	}
 
 	body, err := j.claudeClient.GetClaudeResponse(context.Background(), fmt.Sprintf(prompt, strings.Join(recentTitles, ",")))
@@ -107,7 +115,15 @@ func (j GenerateVerseJob) Run(ctx context.Context, _ []byte) error {
 }
 
 func parseBody(body string) (string, string) {
+	body = extractText(body)
 	lines := strings.Split(body, "\n")
 	title, _ := strings.CutPrefix(lines[0], "# ")
-	return title, strings.Join(lines[1:], "\n")
+	return title, strings.Trim(strings.Join(lines[1:], "\n"), "\n")
+}
+
+var contentRegex = regexp.MustCompile(`#\s[\s|\S]*\n\n[\s|\S]*`)
+
+// extractText uses the contentRegex to extract the text from the body
+func extractText(body string) string {
+	return contentRegex.FindString(body)
 }
