@@ -474,12 +474,13 @@ func TestPost(t *testing.T) {
 			// Session validation - first call should fail with unauthorized
 			case r.URL.Path == "/xrpc/com.atproto.server.getSession" && r.Method == http.MethodGet:
 				auth := r.Header.Get("Authorization")
-				if auth == "Bearer expired-token" {
+				switch auth {
+				case "Bearer expired-token":
 					w.Header().Set("Content-Type", "application/json")
 					w.WriteHeader(http.StatusUnauthorized)
 					w.Write([]byte(`{"error":"InvalidToken"}`))
 					return
-				} else if auth == "Bearer test-access-token" {
+				case "Bearer test-access-token":
 					w.Header().Set("Content-Type", "application/json")
 					w.WriteHeader(http.StatusOK)
 					w.Write([]byte(`{"did":"did:plc:test","handle":"test.bsky.social"}`))

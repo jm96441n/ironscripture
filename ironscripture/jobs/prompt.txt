@@ -4,6 +4,7 @@
 Create a verse from "The Iron Scriptures" a religious text for gym enthusiasts. Choose a chapter from the list below and craft a verse that captures both biblical style and gym culture. Each verse should include references to the gym deities and reflect the specific theme of the chosen chapter.
 
 ## Response Format:
+The following format should ALWAYS be used for each response:
 ```
 # [Chapter Name] [Chapter]:[Verse]
 

@@ -6,6 +6,10 @@ run:
 test:
 	gotestsum --format=testname ./... 
 
+.PHONY: cover
+cover:
+	go test -coverprofile cover.out -count=1 ./... && go tool cover -html=cover.out -o ./cover.html && xdg-open ./cover.html
+
 .PHONY: build-dev-assets
 build-dev-assets:
 	go run github.com/jm96441n/assetid@v0.4.0 -source "./ui/static" -output "./ui/dist"

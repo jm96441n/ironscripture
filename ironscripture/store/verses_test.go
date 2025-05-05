@@ -2,17 +2,18 @@ package store
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"os"
 	"testing"
 
 	"github.com/jm96441n/ironscripture/migrations"
+	"github.com/jm96441n/ironscripture/test"
 	_ "modernc.org/sqlite"
 )
 
-func setupTestDB(t *testing.T) (DB, context.Context) {
+func setupTestDB(t *testing.T, ctx context.Context) DB {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	ctx := context.Background()
 
 	db, err := NewDB(ctx, logger, ":memory:")
 	if err != nil {
@@ -24,12 +25,13 @@ func setupTestDB(t *testing.T) (DB, context.Context) {
 		t.Fatalf("Failed to create test table: %v", err)
 	}
 
-	return db, ctx
+	return db
 }
 
 func TestDB_CreateVerse_Success(t *testing.T) {
 	t.Parallel()
-	db, ctx := setupTestDB(t)
+	ctx := t.Context()
+	db := setupTestDB(t, ctx)
 	defer db.Close()
 
 	params := CreateVerseParams{
@@ -69,7 +71,8 @@ func TestDB_CreateVerse_Success(t *testing.T) {
 
 func TestDB_CreateVerse_DuplicateCreation(t *testing.T) {
 	t.Parallel()
-	db, ctx := setupTestDB(t)
+	ctx := t.Context()
+	db := setupTestDB(t, ctx)
 	defer db.Close()
 
 	var originalCount int
@@ -151,7 +154,8 @@ func TestDB_ListRecentTitles(t *testing.T) {
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			db, ctx := setupTestDB(t)
+			ctx := t.Context()
+			db := setupTestDB(t, ctx)
 			defer db.Close()
 
 			seedData(t, db, ctx, tc.seedData)
@@ -198,7 +202,8 @@ func TestDB_ListVerses(t *testing.T) {
 	for name, tc := range testCases {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			db, ctx := setupTestDB(t)
+			ctx := t.Context()
+			db := setupTestDB(t, ctx)
 			defer db.Close()
 
 			seedData(t, db, ctx, tc.seedData)
@@ -243,6 +248,87 @@ func TestDB_ListVerses(t *testing.T) {
 	}
 }
 
+func TestDB_GetVerseCount(t *testing.T) {
+	testCases := map[string]struct {
+		seedData []CreateVerseParams
+	}{
+		"list all verses": {
+			seedData: []CreateVerseParams{
+				{Date: "2025-04-26", Title: "Flexodus 3:16", Verse: "And Swoley Moses said: 'Thou shalt not skip leg day, for those who build only their glamour muscles shall dwell in the valley of chicken legs.'", SourceData: "# Flexodus 3:16 \n\nAnd Swoley Moses said: 'Thou shalt not skip leg day, for those who build only their glamour muscles shall dwell in the valley of chicken legs.'"},
+				{Date: "2025-04-27", Title: "Gainesis 2:5", Verse: "On the fifth day, the Almighty created protein powder, and He saw that the gains were good.", SourceData: "# Gainesis 2:5 \n\nOn the fifth day, the Almighty created protein powder, and He saw that the gains were good."},
+				{Date: "2025-04-28", Title: "Bicepticus 7:12", Verse: "Blessed are the spotters, for they shall inherit the power rack and never drop their bros.", SourceData: "# Bicepticus 7:12 \n\nBlessed are the spotters, for they shall inherit the power rack and never drop their bros."},
+			},
+		},
+		"empty list": {},
+	}
+
+	for name, tc := range testCases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := t.Context()
+			db := setupTestDB(t, ctx)
+			defer db.Close()
+
+			seedData(t, db, ctx, tc.seedData)
+			c, err := db.GetVerseCount(ctx)
+			test.Ok(t, err, "failed to get verse count")
+			test.Assert(t, len(tc.seedData) == c, "expected verse count to be %d, got %d", len(tc.seedData), c)
+		})
+	}
+}
+
+func TestDB_GetVerse(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	data := []CreateVerseParams{
+		{Date: "2025-04-26", Title: "Flexodus 3:16", Verse: "And Swoley Moses said: 'Thou shalt not skip leg day, for those who build only their glamour muscles shall dwell in the valley of chicken legs.'", SourceData: "# Flexodus 3:16 \n\nAnd Swoley Moses said: 'Thou shalt not skip leg day, for those who build only their glamour muscles shall dwell in the valley of chicken legs.'"},
+		{Date: "2025-04-27", Title: "Gainesis 2:5", Verse: "On the fifth day, the Almighty created protein powder, and He saw that the gains were good.", SourceData: "# Gainesis 2:5 \n\nOn the fifth day, the Almighty created protein powder, and He saw that the gains were good."},
+		{Date: "2025-04-28", Title: "Bicepticus 7:12", Verse: "Blessed are the spotters, for they shall inherit the power rack and never drop their bros.", SourceData: "# Bicepticus 7:12 \n\nBlessed are the spotters, for they shall inherit the power rack and never drop their bros."},
+	}
+	db := setupTestDB(t, ctx)
+
+	seedData(t, db, ctx, data)
+
+	var r CreateVerseParams
+	// verse exists
+	err := db.GetVerse(ctx, data[0].Date, func(date, title, verse string) {
+		r.Date = date
+		r.Title = title
+		r.Verse = verse
+	})
+	test.Ok(t, err, "failed to get verse")
+	test.Assert(t, r.Date == data[0].Date, "expected date to be: %+v\n got: %+v", data[0].Date, r.Date)
+	test.Assert(t, r.Title == data[0].Title, "expected title to be: %+v\n got: %+v", data[0].Title, r.Title)
+	test.Assert(t, r.Verse == data[0].Verse, "expected verse to be: %+v\n got: %+v", data[0].Verse, r.Verse)
+
+	// verse does not exist
+	err = db.GetVerse(ctx, "2025-05-04", func(date, title, verse string) {})
+	test.Assert(t, errors.Is(err, ErrNoRows), "expected error to be %v, got %v", ErrNoRows, err)
+}
+
+func TestDB_VerseExists(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	data := []CreateVerseParams{
+		{Date: "2025-04-26", Title: "Flexodus 3:16", Verse: "And Swoley Moses said: 'Thou shalt not skip leg day, for those who build only their glamour muscles shall dwell in the valley of chicken legs.'", SourceData: "# Flexodus 3:16 \n\nAnd Swoley Moses said: 'Thou shalt not skip leg day, for those who build only their glamour muscles shall dwell in the valley of chicken legs.'"},
+		{Date: "2025-04-27", Title: "Gainesis 2:5", Verse: "On the fifth day, the Almighty created protein powder, and He saw that the gains were good.", SourceData: "# Gainesis 2:5 \n\nOn the fifth day, the Almighty created protein powder, and He saw that the gains were good."},
+		{Date: "2025-04-28", Title: "Bicepticus 7:12", Verse: "Blessed are the spotters, for they shall inherit the power rack and never drop their bros.", SourceData: "# Bicepticus 7:12 \n\nBlessed are the spotters, for they shall inherit the power rack and never drop their bros."},
+	}
+	db := setupTestDB(t, ctx)
+
+	seedData(t, db, ctx, data)
+
+	// verse exists
+	exists, err := db.VerseExists(ctx, data[0].Date)
+	test.Ok(t, err, "failed to check verse existence")
+	test.Assert(t, exists, "expected verse to exist")
+
+	// verse does not exists
+	exists, err = db.VerseExists(ctx, "2025-05-04")
+	test.Ok(t, err, "failed to check verse existence")
+	test.Assert(t, !exists, "expected verse to not exist")
+}
+
 type testVerse struct {
 	date       string
 	title      string
@@ -259,13 +345,9 @@ func extractTitles(t *testing.T, tv []CreateVerseParams) []string {
 	return titles
 }
 
-func seedData(t *testing.T, db DB, ctx context.Context, data []CreateVerseParams) error {
+func seedData(t *testing.T, db DB, ctx context.Context, data []CreateVerseParams) {
 	t.Helper()
 	for _, v := range data {
-		err := db.CreateVerse(ctx, v)
-		if err != nil {
-			return err
-		}
+		test.Ok(t, db.CreateVerse(ctx, v), "failed to create verse")
 	}
-	return nil
 }
