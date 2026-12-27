@@ -347,12 +347,11 @@ jobs:
         id: generate_ssh_key
         run: |
           # Generate SSH key (ED25519) without passphrase
-          mkdir -p ~/.ssh /tmp/ssh-keys
+          mkdir -p ~/.ssh /tmp/ssh-public-key
           ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -N "" -C "ephemeral-ci-key"
 
-          # Copy private key to artifact directory
-          cp ~/.ssh/id_ed25519 /tmp/ssh-keys/id_ed25519
-          cp ~/.ssh/id_ed25519.pub /tmp/ssh-keys/id_ed25519.pub
+          # upload-artifact skips hidden paths, so copy the public key out of ~/.ssh
+          cp ~/.ssh/id_ed25519.pub /tmp/ssh-public-key/id_ed25519.pub
 
           chmod 600 ~/.ssh/id_ed25519
 
@@ -362,6 +361,16 @@ jobs:
           # Install ansible
           sudo apt-get update
           sudo apt-get install -y ansible
+
+      # The cleanup job needs the public key to remove it from the server.
+      # Upload it before the key is authorized, and never upload the private key.
+      - name: Upload SSH public key as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ssh-public-key
+          path: /tmp/ssh-public-key/id_ed25519.pub
+          if-no-files-found: error
+          retention-days: 1
 
       - name: Setup SSH Access with Ansible
         id: ssh_setup
@@ -398,13 +407,6 @@ jobs:
           SERVER_IP: ${{ vars.SERVER_IP }}
           SSH_PUBLIC_KEY_PATH: '~/.ssh/id_ed25519.pub'
           SSH_PRIVATE_KEY_PATH: '~/.ssh/server_key'
-
-      - name: Upload SSH key as artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: ssh-key
-          path: /tmp/ssh-keys/
-          retention-days: 1
 
       # Cache Ruby gems
       - name: Cache Ruby gems
@@ -464,12 +466,12 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      # Download the SSH key for Terraform operations
-      - name: Download SSH key
+      # Download the ephemeral public key so it can be removed from the server
+      - name: Download SSH public key
         uses: actions/download-artifact@v4
         with:
-          name: ssh-key
-          path: ssh-key
+          name: ssh-public-key
+          path: ssh-public-key
 
       - name: Remove SSH Key with Ansible
         run: |
@@ -477,11 +479,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ansible
 
-          # Set up SSH key files
+          # Set up the ephemeral public key to remove
           mkdir -p ~/.ssh
-          cp ssh-key/id_ed25519 ~/.ssh/id_ed25519
-          cp ssh-key/id_ed25519.pub ~/.ssh/id_ed25519.pub
-          chmod 600 ~/.ssh/id_ed25519
+          cp ssh-public-key/id_ed25519.pub ~/.ssh/id_ed25519.pub
 
           # Setup server key for initial access
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/server_key
