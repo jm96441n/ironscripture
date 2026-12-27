@@ -123,20 +123,29 @@ func (j GenerateVerseJob) Run(ctx context.Context, _ []byte) error {
 	return nil
 }
 
+// headingRegex matches the marker that starts the title line.
+var headingRegex = regexp.MustCompile(`(?m)^# `)
+
+// parseBody returns the title and verse from a response in the format that
+// prompt.txt asks for. It ignores text before the first heading, and everything
+// from the first code fence after it, because the response may be fenced like
+// the examples in the prompt. The title must be followed directly by a blank
+// line.
 func parseBody(body string) (string, string, error) {
-	body = extractText(body)
-	lines := strings.Split(body, "\n")
-	title := strings.TrimSpace(strings.TrimPrefix(lines[0], "# "))
-	verse := strings.TrimSpace(strings.Join(lines[1:], "\n"))
+	heading := headingRegex.FindStringIndex(body)
+	if heading == nil {
+		return "", "", errInvalidVerseFormat
+	}
+	text, _, _ := strings.Cut(body[heading[1]:], "```")
+
+	title, verse, found := strings.Cut(text, "\n\n")
+	if !found || strings.Contains(title, "\n") {
+		return "", "", errInvalidVerseFormat
+	}
+
+	title, verse = strings.TrimSpace(title), strings.TrimSpace(verse)
 	if title == "" || verse == "" {
 		return "", "", errInvalidVerseFormat
 	}
 	return title, verse, nil
-}
-
-var contentRegex = regexp.MustCompile(`(?m)^# [\s|\S]*\n\n[\s|\S]*`)
-
-// extractText drops any text before the first line that starts with "# "
-func extractText(body string) string {
-	return contentRegex.FindString(body)
 }
