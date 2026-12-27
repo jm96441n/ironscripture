@@ -59,16 +59,7 @@ func (q *Queue) RunReader(ctx context.Context) error {
 
 	// Start listening on queues with the ironscripture-workers group
 	err := q.StartListening(ctx, subjects, queueGroup, func(msg *nats.Msg) {
-		logger.InfoContext(ctx, "received message",
-			slog.String("subject", msg.Subject),
-			slog.String("data", string(msg.Data)))
-
-		// Process message based on subject
-		job, ok := q.getJob(ctx, msg.Subject)
-		if !ok {
-			return
-		}
-		job.Run(ctx, msg.Data)
+		q.handleMessage(ctx, msg)
 	})
 	if err != nil {
 		logger.ErrorContext(ctx, "failed to start listening on queues", slog.Any("error", err))
@@ -81,6 +72,25 @@ func (q *Queue) RunReader(ctx context.Context) error {
 	<-ctx.Done()
 	logger.InfoContext(ctx, "shutting down queue reader")
 	return nil
+}
+
+// handleMessage runs the job registered for the message's subject. Core NATS does
+// not redeliver messages, so a job error is only logged.
+func (qr *Queue) handleMessage(ctx context.Context, msg *nats.Msg) {
+	qr.logger.InfoContext(ctx, "received message",
+		slog.String("subject", msg.Subject),
+		slog.String("data", string(msg.Data)))
+
+	job, ok := qr.getJob(ctx, msg.Subject)
+	if !ok {
+		return
+	}
+
+	if err := job.Run(ctx, msg.Data); err != nil {
+		qr.logger.ErrorContext(ctx, "job failed",
+			slog.String("subject", msg.Subject),
+			slog.Any("error", err))
+	}
 }
 
 func (qr *Queue) getJob(ctx context.Context, subject string) (jobExecutor, bool) {

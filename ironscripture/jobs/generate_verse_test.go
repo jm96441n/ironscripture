@@ -129,8 +129,10 @@ func TestGenerateVerseJob_Run_ClaudeError(t *testing.T) {
 		test.Ok(t, db.Close(), "failed to close db")
 	})
 
-	errClaude := errors.New("claude response has no text")
+	errClaude := errors.New("claude API is unavailable")
+	calls := 0
 	claude.getClaudeResponseFunc = func(ctx context.Context, prompt string) (string, error) {
+		calls++
 		return "", errClaude
 	}
 	posts := 0
@@ -141,10 +143,171 @@ func TestGenerateVerseJob_Run_ClaudeError(t *testing.T) {
 
 	err := NewGenerateVerseJob(db, logger, claude, bluesky).Run(ctx, nil)
 	test.Assert(t, errors.Is(err, errClaude), "expected the claude error, got %v", err)
+	test.Assert(t, calls == 1, "expected 1 call to claude, got %d", calls)
 
 	verseCount, err := db.GetVerseCount(ctx)
 	test.Ok(t, err, "failed to get verse count")
 	test.Assert(t, verseCount == 0, "expected no verse to be saved, got %d", verseCount)
+	test.Assert(t, posts == 0, "expected no post to Bluesky, got %d", posts)
+}
+
+func TestGenerateVerseJob_Run_RetriesRejectedResponse(t *testing.T) {
+	const (
+		validResponse   = "# T 1:1\n\nBody"
+		invalidResponse = "I cannot do that."
+	)
+	errRejected := fmt.Errorf("%w: no text", ironscripture.ErrResponseRejected)
+	errPost := errors.New("bluesky is unavailable")
+
+	type response struct {
+		body string
+		err  error
+	}
+	testCases := map[string]struct {
+		responses []response // the last one repeats
+		postErr   error
+		wantErr   error
+		wantCalls int
+		wantSaved bool
+	}{
+		"rejected by the client, then valid": {
+			responses: []response{{err: errRejected}, {body: validResponse}},
+			wantCalls: 2,
+			wantSaved: true,
+		},
+		"invalid format, then valid": {
+			responses: []response{{body: invalidResponse}, {body: validResponse}},
+			wantCalls: 2,
+			wantSaved: true,
+		},
+		"valid on the last attempt": {
+			responses: []response{{err: errRejected}, {body: invalidResponse}, {body: validResponse}},
+			wantCalls: 3,
+			wantSaved: true,
+		},
+		"always rejected by the client": {
+			responses: []response{{err: errRejected}},
+			wantErr:   ironscripture.ErrResponseRejected,
+			wantCalls: 3,
+		},
+		"always an invalid format": {
+			responses: []response{{body: invalidResponse}},
+			wantErr:   errInvalidVerseFormat,
+			wantCalls: 3,
+		},
+		"failed post is not retried": {
+			responses: []response{{err: errRejected}, {body: validResponse}},
+			postErr:   errPost,
+			wantCalls: 2,
+			wantSaved: true,
+		},
+	}
+
+	for name, tc := range testCases {
+		t.Run(name, func(t *testing.T) {
+			ctx := t.Context()
+			db, logger, claude, bluesky := setupMocksForSuccessCase(t, ctx, "")
+			t.Cleanup(func() {
+				test.Ok(t, db.Close(), "failed to close db")
+			})
+
+			calls := 0
+			claude.getClaudeResponseFunc = func(context.Context, string) (string, error) {
+				r := tc.responses[min(calls, len(tc.responses)-1)]
+				calls++
+				return r.body, r.err
+			}
+			posts := 0
+			bluesky.postFunc = func(context.Context, string) error {
+				posts++
+				return tc.postErr
+			}
+
+			j := NewGenerateVerseJob(db, logger, claude, bluesky)
+			j.retryDelay = time.Millisecond
+			err := j.Run(ctx, nil)
+			test.Assert(t, errors.Is(err, tc.wantErr), "expected error %v, got %v", tc.wantErr, err)
+			test.Assert(t, calls == tc.wantCalls, "expected %d calls to claude, got %d", tc.wantCalls, calls)
+
+			want := 0
+			if tc.wantSaved {
+				want = 1
+			}
+			verseCount, err := db.GetVerseCount(ctx)
+			test.Ok(t, err, "failed to get verse count")
+			test.Assert(t, verseCount == want, "expected %d saved verses, got %d", want, verseCount)
+			test.Assert(t, posts == want, "expected %d posts to Bluesky, got %d", want, posts)
+		})
+	}
+}
+
+func TestGenerateVerseJob_Run_CancelledDuringBackoff(t *testing.T) {
+	db, logger, claude, bluesky := setupMocksForSuccessCase(t, t.Context(), "")
+	t.Cleanup(func() {
+		test.Ok(t, db.Close(), "failed to close db")
+	})
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	calls := 0
+	claude.getClaudeResponseFunc = func(context.Context, string) (string, error) {
+		calls++
+		time.AfterFunc(20*time.Millisecond, cancel)
+		return "", ironscripture.ErrResponseRejected
+	}
+	posts := 0
+	bluesky.postFunc = func(context.Context, string) error {
+		posts++
+		return nil
+	}
+
+	j := NewGenerateVerseJob(db, logger, claude, bluesky)
+	j.retryDelay = time.Minute
+	start := time.Now()
+	err := j.Run(ctx, nil)
+	elapsed := time.Since(start)
+
+	test.Assert(t, elapsed < 10*time.Second, "expected the job to stop promptly, took %s", elapsed)
+	test.Assert(t, errors.Is(err, context.Canceled), "expected a cancelled error, got %v", err)
+	test.Assert(t, errors.Is(err, ironscripture.ErrResponseRejected), "expected the last rejection, got %v", err)
+	test.Assert(t, calls == 1, "expected 1 call to claude, got %d", calls)
+	test.Assert(t, posts == 0, "expected no post to Bluesky, got %d", posts)
+}
+
+func TestGenerateVerseJob_Run_VerseSavedDuringBackoff(t *testing.T) {
+	ctx := t.Context()
+	db, logger, claude, bluesky := setupMocksForSuccessCase(t, ctx, "")
+	t.Cleanup(func() {
+		test.Ok(t, db.Close(), "failed to close db")
+	})
+
+	calls := 0
+	claude.getClaudeResponseFunc = func(context.Context, string) (string, error) {
+		calls++
+		if calls > 1 {
+			return "# T 1:1\n\nBody", nil
+		}
+		// Stands in for another run that saves a verse before this one retries.
+		err := db.CreateVerse(ctx, store.CreateVerseParams{Date: "2025-05-24", Title: "Other 1:1", Verse: "Other body"})
+		test.Ok(t, err, "failed to create verse")
+		return "", ironscripture.ErrResponseRejected
+	}
+	posts := 0
+	bluesky.postFunc = func(context.Context, string) error {
+		posts++
+		return nil
+	}
+
+	j := NewGenerateVerseJob(db, logger, claude, bluesky)
+	j.retryDelay = time.Millisecond
+	j.timeFn = func() time.Time { return time.Date(2025, 5, 24, 0, 0, 0, 0, time.UTC) }
+	test.Ok(t, j.Run(ctx, nil), "failed to run job")
+
+	var gotTitle string
+	err := db.GetVerse(ctx, "2025-05-24", func(_, title, _ string) { gotTitle = title })
+	test.Ok(t, err, "failed to get verse")
+	test.Assert(t, gotTitle == "Other 1:1", "expected the other run's verse to be kept, got %q", gotTitle)
+	test.Assert(t, calls == 1, "expected 1 call to claude, got %d", calls)
 	test.Assert(t, posts == 0, "expected no post to Bluesky, got %d", posts)
 }
 
@@ -176,7 +339,9 @@ func TestGenerateVerseJob_Run_InvalidFormat(t *testing.T) {
 				return nil
 			}
 
-			err := NewGenerateVerseJob(db, logger, claude, bluesky).Run(ctx, nil)
+			j := NewGenerateVerseJob(db, logger, claude, bluesky)
+			j.retryDelay = time.Millisecond
+			err := j.Run(ctx, nil)
 			test.Assert(t, errors.Is(err, errInvalidVerseFormat), "expected an invalid format error, got %v", err)
 
 			verseCount, err := db.GetVerseCount(ctx)

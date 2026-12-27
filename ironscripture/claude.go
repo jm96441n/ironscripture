@@ -14,6 +14,10 @@ import (
 // streaming for limits much higher than this.
 const maxTokens = 16000
 
+// ErrResponseRejected matches errors for messages that Claude returned but that
+// have no usable text. Another request may succeed.
+var ErrResponseRejected = errors.New("claude response rejected")
+
 type ClaudeClient struct {
 	client anthropic.Client
 	logger *slog.Logger
@@ -42,9 +46,17 @@ func (c ClaudeClient) GetClaudeResponse(ctx context.Context, prompt string) (str
 		return "", err
 	}
 
+	// Logged for every response because callers may still reject the text.
+	logger := c.logger.With(
+		slog.String("message_id", message.ID),
+		slog.Int64("output_tokens", message.Usage.OutputTokens),
+		slog.String("stop_reason", string(message.StopReason)),
+	)
+	logger.InfoContext(ctx, "Received response from Claude")
+
 	body, err := responseText(message)
 	if err != nil {
-		c.logger.ErrorContext(ctx, "Unusable response from Claude", slog.Any("err", err))
+		logger.ErrorContext(ctx, "Unusable response from Claude", slog.Any("err", err))
 		return "", err
 	}
 
@@ -52,15 +64,15 @@ func (c ClaudeClient) GetClaudeResponse(ctx context.Context, prompt string) (str
 }
 
 // responseText joins the text blocks of a completed message, skipping other
-// blocks such as thinking. It returns an error if the message did not run to
-// completion or has no text.
+// blocks such as thinking. It returns an error matching ErrResponseRejected if
+// the message did not run to completion or has no text.
 func responseText(message *anthropic.Message) (string, error) {
 	switch message.StopReason {
 	case anthropic.StopReasonEndTurn:
 	case anthropic.StopReasonRefusal:
-		return "", fmt.Errorf("claude refused the request (category %q): %s", message.StopDetails.Category, message.StopDetails.Explanation)
+		return "", fmt.Errorf("%w: refused the request (category %q): %s", ErrResponseRejected, message.StopDetails.Category, message.StopDetails.Explanation)
 	default:
-		return "", fmt.Errorf("claude response is incomplete: stop reason %q", message.StopReason)
+		return "", fmt.Errorf("%w: incomplete, stop reason %q", ErrResponseRejected, message.StopReason)
 	}
 
 	var text strings.Builder
@@ -71,7 +83,7 @@ func responseText(message *anthropic.Message) (string, error) {
 	}
 
 	if strings.TrimSpace(text.String()) == "" {
-		return "", errors.New("claude response has no text")
+		return "", fmt.Errorf("%w: no text", ErrResponseRejected)
 	}
 
 	return text.String(), nil
