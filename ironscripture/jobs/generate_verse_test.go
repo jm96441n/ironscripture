@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -130,6 +131,52 @@ func TestGenerateVerseJob_Run_ClaudeError(t *testing.T) {
 	test.Ok(t, err, "failed to get verse count")
 	test.Assert(t, verseCount == 0, "expected no verse to be saved, got %d", verseCount)
 	test.Assert(t, posts == 0, "expected no post to Bluesky, got %d", posts)
+}
+
+func TestGenerateVerseJob_Run_InvalidFormat(t *testing.T) {
+	testCases := map[string]string{
+		"no heading marker":           "Flexodus 3:16\n\nThis is the text of the verse",
+		"no blank line":               "# Flexodus 3:16\nThis is the text of the verse",
+		"no verse":                    "# Flexodus 3:16\n\n",
+		"whitespace verse":            "# Flexodus 3:16\n\n \t\n",
+		"whitespace title":            "#  \n\nThis is the text of the verse",
+		"heading marker with no text": "#\n\nThis is the text of the verse\n\nThis is more text",
+	}
+
+	for name, response := range testCases {
+		t.Run(name, func(t *testing.T) {
+			ctx := t.Context()
+			db, logger, claude, bluesky := setupMocksForSuccessCase(t, ctx, response)
+			t.Cleanup(func() {
+				test.Ok(t, db.Close(), "failed to close db")
+			})
+			posts := 0
+			bluesky.postFunc = func(ctx context.Context, text string) error {
+				posts++
+				return nil
+			}
+
+			err := NewGenerateVerseJob(db, logger, claude, bluesky).Run(ctx, nil)
+			test.Assert(t, errors.Is(err, errInvalidVerseFormat), "expected an invalid format error, got %v", err)
+
+			verseCount, err := db.GetVerseCount(ctx)
+			test.Ok(t, err, "failed to get verse count")
+			test.Assert(t, verseCount == 0, "expected no verse to be saved, got %d", verseCount)
+			test.Assert(t, posts == 0, "expected no post to Bluesky, got %d", posts)
+		})
+	}
+}
+
+func TestPromptExampleMatchesFormat(t *testing.T) {
+	_, rest, found := strings.Cut(string(PromptBytes), "## Example Verse:\n```\n")
+	test.Assert(t, found, "expected the prompt to have an example verse")
+	example, _, found := strings.Cut(rest, "\n```")
+	test.Assert(t, found, "expected the example verse to be fenced")
+
+	title, verse, err := parseBody(example)
+	test.Ok(t, err, "failed to parse the example verse")
+	test.Assert(t, title == "Genesis of Gains 1:5", "unexpected example title %q", title)
+	test.Assert(t, strings.HasPrefix(verse, "\"And Brodin looked"), "unexpected example verse %q", verse)
 }
 
 func buildVerses(t *testing.T, n int, endDate string) []store.CreateVerseParams {

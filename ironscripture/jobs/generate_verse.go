@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	_ "embed"
+	"errors"
 	"fmt"
 	"log/slog"
 	"regexp"
@@ -24,6 +25,10 @@ type claude interface {
 type socialPoster interface {
 	Post(ctx context.Context, text string) error
 }
+
+// errInvalidVerseFormat is returned when a response has no title or no verse in
+// the format that prompt.txt asks for.
+var errInvalidVerseFormat = errors.New("claude response does not match the verse format")
 
 //go:embed prompt.txt
 var PromptBytes []byte
@@ -79,7 +84,11 @@ func (j GenerateVerseJob) Run(ctx context.Context, _ []byte) error {
 		return err
 	}
 
-	title, verse := parseBody(body)
+	title, verse, err := parseBody(body)
+	if err != nil {
+		logger.ErrorContext(ctx, "Error parsing message", slog.Any("err", err), slog.String("message", body))
+		return err
+	}
 
 	err = j.db.CreateVerse(ctx, store.CreateVerseParams{
 		Date:       dateString,
@@ -114,14 +123,18 @@ func (j GenerateVerseJob) Run(ctx context.Context, _ []byte) error {
 	return nil
 }
 
-func parseBody(body string) (string, string) {
+func parseBody(body string) (string, string, error) {
 	body = extractText(body)
 	lines := strings.Split(body, "\n")
-	title, _ := strings.CutPrefix(lines[0], "# ")
-	return title, strings.Trim(strings.Join(lines[1:], "\n"), "\n")
+	title := strings.TrimSpace(strings.TrimPrefix(lines[0], "# "))
+	verse := strings.TrimSpace(strings.Join(lines[1:], "\n"))
+	if title == "" || verse == "" {
+		return "", "", errInvalidVerseFormat
+	}
+	return title, verse, nil
 }
 
-var contentRegex = regexp.MustCompile(`#\s[\s|\S]*\n\n[\s|\S]*`)
+var contentRegex = regexp.MustCompile(`# [\s|\S]*\n\n[\s|\S]*`)
 
 // extractText uses the contentRegex to extract the text from the body
 func extractText(body string) string {

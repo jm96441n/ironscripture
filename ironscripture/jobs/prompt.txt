@@ -19,7 +19,8 @@ The following format should ALWAYS be used for each response:
 
 ## Example Verse:
 ```
-Genesis of Gains 1:5
+# Genesis of Gains 1:5
+
 "And Brodin looked upon the barren gym and said, 'Let there be weights,' and there were dumbbells and plates of iron. He separated the lifters from the cardio-worshippers, calling the lifters blessed and the excessive cardio-doers misguided. And Brodin saw that the gains were good, and thus the first day of training was complete."
 ```
 
