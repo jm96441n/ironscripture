@@ -12,7 +12,6 @@ import (
 	"github.com/jm96441n/assetid/assetid"
 	"github.com/jm96441n/ironscripture/ironscripture/store"
 	"github.com/jm96441n/ironscripture/metrics"
-	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 )
 
 type verseStore interface {
@@ -99,6 +98,6 @@ func (a *App) serverError(w http.ResponseWriter, r *http.Request, err error) {
 
 func applyRoutes(s *http.ServeMux, routes []route) {
 	for _, r := range routes {
-		s.Handle(r.path, otelhttp.NewHandler(r.handler, r.path))
+		s.Handle(r.path, r.handler)
 	}
 }

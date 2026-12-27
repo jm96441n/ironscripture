@@ -17,7 +17,6 @@ import (
 	"github.com/jm96441n/ironscripture/metrics"
 	"github.com/jm96441n/ironscripture/migrations"
 	"github.com/jm96441n/ironscripture/ui"
-	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"golang.org/x/sync/errgroup"
 	_ "modernc.org/sqlite"
 )
@@ -142,12 +141,8 @@ func main() {
 	}
 
 	server := http.Server{
-		Addr: addr,
-		Handler: otelhttp.NewHandler(a.AppRoutes(), "ironscripture",
-			otelhttp.WithMessageEvents(otelhttp.ReadEvents, otelhttp.WriteEvents),
-			otelhttp.WithMeterProvider(telemetry.MeterProvider()),
-			otelhttp.WithTracerProvider(telemetry.TracerProvider()),
-		),
+		Addr:         addr,
+		Handler:      a.InstrumentedRoutes(telemetry.TracerProvider(), telemetry.MeterProvider()),
 		ErrorLog:     slog.NewLogLogger(logger.Handler(), slog.LevelError),
 		IdleTimeout:  time.Minute,
 		ReadTimeout:  5 * time.Second,

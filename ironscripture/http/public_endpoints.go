@@ -11,7 +11,23 @@ import (
 
 	"github.com/jm96441n/ironscripture/ironscripture/store"
 	"github.com/jm96441n/ironscripture/ui"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
 )
+
+// InstrumentedRoutes returns AppRoutes wrapped in the server's tracing and metrics.
+// This is the only place requests are instrumented; wrapping individual routes as
+// well would record every request twice.
+func (a App) InstrumentedRoutes(tp trace.TracerProvider, mp metric.MeterProvider) http.Handler {
+	// RouteMiddleware puts http.route on the span; without it only metrics get it.
+	return otelhttp.NewHandler(otelhttp.RouteMiddleware(a.AppRoutes()), "ironscripture",
+		otelhttp.WithMessageEvents(otelhttp.ReadEvents, otelhttp.WriteEvents),
+		otelhttp.WithTracerProvider(tp),
+		otelhttp.WithMeterProvider(mp),
+		otelhttp.WithRouteTracking(),
+	)
+}
 
 func (a App) AppRoutes() http.Handler {
 	router := http.NewServeMux()
