@@ -134,9 +134,9 @@ func parseBody(body string) (string, string, error) {
 	return title, verse, nil
 }
 
-var contentRegex = regexp.MustCompile(`# [\s|\S]*\n\n[\s|\S]*`)
+var contentRegex = regexp.MustCompile(`(?m)^# [\s|\S]*\n\n[\s|\S]*`)
 
-// extractText uses the contentRegex to extract the text from the body
+// extractText drops any text before the first line that starts with "# "
 func extractText(body string) string {
 	return contentRegex.FindString(body)
 }

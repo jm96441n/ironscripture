@@ -67,6 +67,21 @@ func TestGenerateVerseJob_Run_Success(t *testing.T) {
 				Verse: "This is the text of the verse",
 			},
 		},
+		"a heading marker in the middle of a line before the heading is dropped": {
+			existingVerses:   buildVerses(t, limit, "2025-05-23"),
+			verseCountChange: 1,
+			claudeResponse:   "Here is set # 1 for you:\n\n# T 1:1\n\nBody",
+			timeFn: func() time.Time {
+				tm, err := time.Parse("2006-01-02", "2025-05-24")
+				test.Ok(t, err, "failed to parse time")
+				return tm
+			},
+			expectedRecord: ironscripture.Verse{
+				Date:  "2025-05-24",
+				Title: "T 1:1",
+				Verse: "Body",
+			},
+		},
 	}
 
 	for name, tc := range testCases {
@@ -141,6 +156,7 @@ func TestGenerateVerseJob_Run_InvalidFormat(t *testing.T) {
 		"whitespace verse":            "# Flexodus 3:16\n\n \t\n",
 		"whitespace title":            "#  \n\nThis is the text of the verse",
 		"heading marker with no text": "#\n\nThis is the text of the verse\n\nThis is more text",
+		"heading marker mid-line":     "I cannot do that. Use set # 3 instead.\n\nSorry",
 	}
 
 	for name, response := range testCases {
