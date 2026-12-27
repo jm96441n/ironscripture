@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -103,6 +104,32 @@ func TestGenerateVerseJob_Run_Success(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestGenerateVerseJob_Run_ClaudeError(t *testing.T) {
+	ctx := t.Context()
+	db, logger, claude, bluesky := setupMocksForSuccessCase(t, ctx, "")
+	t.Cleanup(func() {
+		test.Ok(t, db.Close(), "failed to close db")
+	})
+
+	errClaude := errors.New("claude response has no text")
+	claude.getClaudeResponseFunc = func(ctx context.Context, prompt string) (string, error) {
+		return "", errClaude
+	}
+	posts := 0
+	bluesky.postFunc = func(ctx context.Context, text string) error {
+		posts++
+		return nil
+	}
+
+	err := NewGenerateVerseJob(db, logger, claude, bluesky).Run(ctx, nil)
+	test.Assert(t, errors.Is(err, errClaude), "expected the claude error, got %v", err)
+
+	verseCount, err := db.GetVerseCount(ctx)
+	test.Ok(t, err, "failed to get verse count")
+	test.Assert(t, verseCount == 0, "expected no verse to be saved, got %d", verseCount)
+	test.Assert(t, posts == 0, "expected no post to Bluesky, got %d", posts)
 }
 
 func buildVerses(t *testing.T, n int, endDate string) []store.CreateVerseParams {
