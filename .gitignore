@@ -27,3 +27,10 @@ cover.html
 cover.out
 
 
+
+# nix-direnv cache
+.direnv/
+
+# beads (local issue tracking)
+.beads/
+.beads.gate.lock
