@@ -99,8 +99,6 @@ func (a *App) serverError(w http.ResponseWriter, r *http.Request, err error) {
 
 func applyRoutes(s *http.ServeMux, routes []route) {
 	for _, r := range routes {
-		handlerFunc := otelhttp.NewHandler(otelhttp.WithRouteTag(r.path, r.handler), r.path).(http.HandlerFunc)
-
-		s.Handle(r.path, handlerFunc)
+		s.Handle(r.path, otelhttp.NewHandler(r.handler, r.path))
 	}
 }
