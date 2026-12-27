@@ -25,10 +25,10 @@ func (c ClaudeClient) GetClaudeResponse(ctx context.Context, prompt string) (str
 		Messages: []anthropic.MessageParam{{
 			Role: anthropic.MessageParamRoleUser,
 			Content: []anthropic.ContentBlockParamUnion{{
-				OfRequestTextBlock: &anthropic.TextBlockParam{Text: prompt},
+				OfText: &anthropic.TextBlockParam{Text: prompt},
 			}},
 		}},
-		Model: anthropic.ModelClaude3_7SonnetLatest,
+		Model: "claude-sonnet-5-6", // SDK v1.84.0 has no constant for this model
 	})
 	if err != nil {
 		c.logger.ErrorContext(ctx, "Error generating message", slog.Any("err", err))
