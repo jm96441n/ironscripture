@@ -165,6 +165,11 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H github.com >> ~/.ssh/known_hosts
 
+      # The runner only has ansible-core, which lacks the mount module. Install it
+      # before apply so a failure here can't leave a new server without its volume.
+      - name: Install Ansible mount module
+        run: ansible-galaxy collection install ansible.posix
+
       # Cache Terraform plugins and modules
       - name: Cache Terraform
         uses: actions/cache@v3
