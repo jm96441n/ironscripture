@@ -3,6 +3,7 @@
 
 # Secrets and local environment. secret.pass and .kamal/secrets are tracked, so
 # leaving them out makes Go stamp vcs.modified=true. Nothing reads that value.
+# Their committed contents are still readable from .git in the builder.
 **/.env*
 **/secret.pass
 **/*.pem
@@ -30,7 +31,7 @@ tmp/
 .beads/
 .beads.gate.lock
 
-# Build output, regenerated in the builder stage
+# Local build and test output. The builder stage regenerates ui/dist.
 /app
 ui/dist/
 build-errors.log

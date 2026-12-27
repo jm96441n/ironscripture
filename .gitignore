@@ -18,6 +18,16 @@ tmp/**
 .git
 **/**/secret.pass
 
+# Local env files, keys and databases. "!*.*" above un-ignores them, and jj
+# records every file that isn't ignored.
+.env*
+*.pem
+*.key
+*.tfvars*
+*.db
+*.db-shm
+*.db-wal
+
 **/**/*.tfstate*
 **/**/.terraform/**
 
