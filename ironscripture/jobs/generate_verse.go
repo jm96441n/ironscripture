@@ -176,7 +176,7 @@ func (j GenerateVerseJob) generateWithRetry(ctx context.Context, dateString, pro
 
 // generate makes one request to Claude and parses the response.
 func (j GenerateVerseJob) generate(ctx context.Context, prompt string) (generatedVerse, error) {
-	body, err := j.claudeClient.GetClaudeResponse(context.Background(), prompt)
+	body, err := j.claudeClient.GetClaudeResponse(ctx, prompt)
 	if err != nil {
 		return generatedVerse{}, err
 	}

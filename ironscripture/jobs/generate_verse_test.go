@@ -151,6 +151,30 @@ func TestGenerateVerseJob_Run_ClaudeError(t *testing.T) {
 	test.Assert(t, posts == 0, "expected no post to Bluesky, got %d", posts)
 }
 
+func TestGenerateVerseJob_Run_PassesContextToClaude(t *testing.T) {
+	db, logger, claude, bluesky := setupMocksForSuccessCase(t, t.Context(), "")
+	t.Cleanup(func() {
+		test.Ok(t, db.Close(), "failed to close db")
+	})
+
+	type ctxKey struct{}
+	ctx, cancel := context.WithCancel(context.WithValue(t.Context(), ctxKey{}, "job"))
+	defer cancel()
+
+	var gotValue any
+	var gotErr error
+	claude.getClaudeResponseFunc = func(ctx context.Context, _ string) (string, error) {
+		cancel()
+		gotValue, gotErr = ctx.Value(ctxKey{}), ctx.Err()
+		return "", gotErr
+	}
+
+	err := NewGenerateVerseJob(db, logger, claude, bluesky).Run(ctx, nil)
+	test.Assert(t, gotValue == "job", "expected claude to get the job's context values, got %v", gotValue)
+	test.Assert(t, errors.Is(gotErr, context.Canceled), "expected cancelling the job to cancel the claude request, got %v", gotErr)
+	test.Assert(t, errors.Is(err, context.Canceled), "expected a cancelled error, got %v", err)
+}
+
 func TestGenerateVerseJob_Run_RetriesRejectedResponse(t *testing.T) {
 	const (
 		validResponse   = "# T 1:1\n\nBody"
