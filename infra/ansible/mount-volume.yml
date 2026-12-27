@@ -25,12 +25,6 @@
         opts: "discard,defaults,noatime,nofail"
         state: mounted
 
-    - name: Add entry to fstab for persistent mount after reboot
-      ansible.builtin.lineinfile:
-        path: /etc/fstab
-        line: "{{ volume_device }} {{ mount_point }} ext4 defaults,nofail,discard 0 0"
-        state: present
-        
     - name: Create data directory on mounted volume
       ansible.builtin.file:
         path: "{{ mount_point }}/data"
