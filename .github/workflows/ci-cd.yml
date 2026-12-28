@@ -496,10 +496,11 @@ jobs:
 
       # Kamal doesn't update accessories on deploy. Comparing with what is running,
       # not with the last push, also picks up changes whose own deploy failed.
+      # docker ps leaves out a stopped collector, so that gets rebooted as well.
       - name: Compare Collector Config with Server
         id: collector
         run: |
-          DEPLOYED_HASH=$(docker ps --all --filter 'name=^ironscripture-collector$' --format '{{.Label "config-hash"}}')
+          DEPLOYED_HASH=$(docker ps --filter 'name=^ironscripture-collector$' --format '{{.Label "config-hash"}}')
           echo "Deployed: ${DEPLOYED_HASH:-none}, wanted: $COLLECTOR_CONFIG_HASH"
           if [ "$DEPLOYED_HASH" != "$COLLECTOR_CONFIG_HASH" ]; then
             echo "reboot=true" >> "$GITHUB_OUTPUT"
