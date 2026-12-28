@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
@@ -31,15 +32,33 @@ func freeAddr(t *testing.T) string {
 }
 
 // get requests addr, retrying until the server is up.
-func get(t *testing.T, addr string) (*http.Response, error) {
-	t.Helper()
+func get(addr string) error {
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(5 * time.Millisecond) {
 		conn, err := net.Dial("tcp", addr)
 		if err == nil {
 			conn.Close()
-			return http.Get("http://" + addr)
+			break
 		}
-		test.Assert(t, time.Now().Before(deadline), "server never started: %v", err)
+		if time.Now().After(deadline) {
+			return fmt.Errorf("server never started: %w", err)
+		}
+	}
+
+	resp, err := http.Get("http://" + addr)
+	if err != nil {
+		return err
+	}
+	return resp.Body.Close()
+}
+
+// waitForRequest blocks until inRequest is closed, and fails the test if serve
+// returns first.
+func waitForRequest(t *testing.T, inRequest <-chan struct{}, served <-chan error) {
+	t.Helper()
+	select {
+	case <-inRequest:
+	case err := <-served:
+		t.Fatalf("serve returned before the request arrived: %v", err)
 	}
 }
 
@@ -65,14 +84,8 @@ func TestServe_WaitsForRequestsAndJobs(t *testing.T) {
 	go func() { served <- serve(ctx, slog.New(slog.DiscardHandler), server, reader, 10*time.Second) }()
 
 	requested := make(chan error, 1)
-	go func() {
-		resp, err := get(t, server.Addr)
-		if err == nil {
-			resp.Body.Close()
-		}
-		requested <- err
-	}()
-	<-inRequest
+	go func() { requested <- get(server.Addr) }()
+	waitForRequest(t, inRequest, served)
 
 	cancel()
 	<-jobCancelled // the job is told to stop while the request is still open
@@ -100,14 +113,17 @@ func TestServe_StopsWaitingAfterTimeout(t *testing.T) {
 	testCases := map[string]struct {
 		handler http.HandlerFunc
 		reader  readerFunc
+		wantErr string
 	}{
 		"stuck job": {
 			handler: func(http.ResponseWriter, *http.Request) {},
 			reader:  func(context.Context) error { <-release; return nil },
+			wantErr: "waiting for running jobs: context deadline exceeded",
 		},
 		"stuck request": {
 			handler: func(http.ResponseWriter, *http.Request) { <-release },
 			reader:  waitForCancel,
+			wantErr: "waiting for open requests: context deadline exceeded",
 		},
 	}
 
@@ -121,20 +137,16 @@ func TestServe_StopsWaitingAfterTimeout(t *testing.T) {
 				close(inRequest)
 				tc.handler(w, r)
 			})}
-			go func() {
-				if resp, err := get(t, server.Addr); err == nil {
-					resp.Body.Close()
-				}
-			}()
+			go get(server.Addr)
 
 			served := make(chan error, 1)
 			go func() { served <- serve(ctx, slog.New(slog.DiscardHandler), server, tc.reader, 50*time.Millisecond) }()
-			<-inRequest
+			waitForRequest(t, inRequest, served)
 			cancel()
 
 			select {
 			case err := <-served:
-				test.Assert(t, errors.Is(err, context.DeadlineExceeded), "expected a timeout, got %v", err)
+				test.Assert(t, err != nil && err.Error() == tc.wantErr, "expected %q, got %v", tc.wantErr, err)
 			case <-time.After(5 * time.Second):
 				t.Fatal("serve did not stop waiting")
 			}
@@ -168,9 +180,7 @@ func TestServe_KeepsServingWhenReaderFails(t *testing.T) {
 	go func() { served <- serve(ctx, slog.New(slog.DiscardHandler), server, reader, 5*time.Second) }()
 	<-readerFailed
 
-	resp, err := get(t, server.Addr)
-	test.Ok(t, err, "expected the server to keep running")
-	resp.Body.Close()
+	test.Ok(t, get(server.Addr), "expected the server to keep running")
 
 	cancel()
 	test.Ok(t, <-served, "expected a clean shutdown")

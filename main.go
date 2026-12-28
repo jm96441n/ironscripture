@@ -226,14 +226,19 @@ func serve(ctx context.Context, logger *slog.Logger, server *http.Server, reader
 	select {
 	case <-readerDone:
 	case <-drainCtx.Done():
-		errs = append(errs, fmt.Errorf("waiting for running jobs: %w", drainCtx.Err()))
+		// If the requests used up the timeout, both channels may be ready.
+		select {
+		case <-readerDone:
+		default:
+			errs = append(errs, fmt.Errorf("waiting for running jobs: %w", drainCtx.Err()))
+		}
 	}
 
 	return errors.Join(errs...)
 }
 
 // closeDB closes the database, but gives up waiting after dbCloseTimeout because
-// Close blocks until running queries finish.
+// Close takes no context and may block on disk writes.
 func closeDB(logger *slog.Logger, db store.DB) {
 	done := make(chan struct{})
 	go func() {

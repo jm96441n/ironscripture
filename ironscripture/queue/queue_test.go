@@ -65,7 +65,7 @@ func TestQueue_HandleMessage(t *testing.T) {
 }
 
 // startNATSServer runs a server that speaks just enough of the NATS protocol to
-// deliver two messages to each subscription. It returns the server's URL.
+// deliver a message to each subscription. It returns the server's URL.
 func startNATSServer(t *testing.T) string {
 	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -90,8 +90,7 @@ func startNATSServer(t *testing.T) string {
 			case "PING":
 				fmt.Fprint(conn, "PONG\r\n")
 			case "SUB": // SUB <subject> <queue group> <sid>
-				msg := fmt.Sprintf("MSG %s %s 4\r\nbody\r\n", fields[1], fields[3])
-				fmt.Fprint(conn, msg+msg)
+				fmt.Fprintf(conn, "MSG %s %s 4\r\nbody\r\n", fields[1], fields[3])
 			}
 		}
 	}()
@@ -101,11 +100,11 @@ func startNATSServer(t *testing.T) string {
 
 func TestQueue_RunReaderWaitsForRunningJob(t *testing.T) {
 	const subject = "test.run_reader"
-	started, cancelled, finish := make(chan struct{}, 2), make(chan struct{}, 2), make(chan struct{})
+	started, cancelled, finish := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	RegisterJob(subject, jobFunc(func(ctx context.Context, _ []byte) error {
-		started <- struct{}{}
+		close(started)
 		<-ctx.Done()
-		cancelled <- struct{}{}
+		close(cancelled)
 		<-finish
 		return ctx.Err()
 	}))
@@ -132,5 +131,13 @@ func TestQueue_RunReaderWaitsForRunningJob(t *testing.T) {
 
 	close(finish)
 	test.Ok(t, <-done, "expected a clean stop")
-	test.Assert(t, len(started) == 0, "expected no job to start during shutdown")
+}
+
+func TestQueue_StartJobAfterStop(t *testing.T) {
+	q := &Queue{}
+	test.Assert(t, q.startJob(), "expected a job to start")
+	q.jobs.Done()
+
+	q.stopJobs()
+	test.Assert(t, !q.startJob(), "expected no job to start once the queue is stopping")
 }
