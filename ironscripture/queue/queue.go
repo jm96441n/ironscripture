@@ -156,9 +156,10 @@ func (qr *Queue) StartListening(ctx context.Context, subjects []string, queueGro
 		return fmt.Errorf("NATS connection is nil")
 	}
 
+	// The client keeps subscriptions made before it connects, and sends them to
+	// the server once it does.
 	if !qr.natsClient.IsConnected() {
-		qr.logger.ErrorContext(ctx, "NATS client is not connected")
-		return fmt.Errorf("NATS client is not connected")
+		qr.logger.WarnContext(ctx, "NATS is not connected yet, subscriptions will start once it is")
 	}
 
 	connectionStatus := qr.natsClient.ConnectionStatus()

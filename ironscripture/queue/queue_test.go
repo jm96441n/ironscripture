@@ -68,7 +68,13 @@ func TestQueue_HandleMessage(t *testing.T) {
 // deliver a message to each subscription. It returns the server's URL.
 func startNATSServer(t *testing.T) string {
 	t.Helper()
-	l, err := net.Listen("tcp", "127.0.0.1:0")
+	return startNATSServerAt(t, "127.0.0.1:0")
+}
+
+// startNATSServerAt is startNATSServer with a chosen address.
+func startNATSServerAt(t *testing.T, addr string) string {
+	t.Helper()
+	l, err := net.Listen("tcp", addr)
 	test.Ok(t, err, "failed to listen")
 	t.Cleanup(func() { l.Close() })
 
@@ -131,6 +137,80 @@ func TestQueue_RunReaderWaitsForRunningJob(t *testing.T) {
 
 	close(finish)
 	test.Ok(t, <-done, "expected a clean stop")
+}
+
+// startReaderWithoutNATS runs a queue reader while nothing listens at the NATS
+// address, and waits until it has subscribed to its one registered job. It
+// returns the address, a function that stops the reader, and RunReader's result.
+func startReaderWithoutNATS(t *testing.T) (string, context.CancelFunc, <-chan error) {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	test.Ok(t, err, "failed to reserve an address")
+	addr := l.Addr().String()
+	test.Ok(t, l.Close(), "failed to free the address")
+
+	t.Setenv("NATS_ENDPOINT", "nats://"+addr)
+	q, err := New(slog.New(slog.DiscardHandler))
+	test.Ok(t, err, "failed to create the queue")
+	t.Cleanup(q.Close)
+
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	done := make(chan error, 1)
+	go func() { done <- q.RunReader(ctx) }()
+
+	deadline := time.After(5 * time.Second)
+	for q.natsClient.conn.NumSubscriptions() == 0 {
+		select {
+		case err := <-done:
+			t.Fatalf("RunReader returned while NATS was down: %v", err)
+		case <-deadline:
+			t.Fatal("RunReader did not subscribe while NATS was down")
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+	test.Assert(t, !q.natsClient.IsConnected(), "expected NATS to be down")
+
+	return addr, cancel, done
+}
+
+func TestQueue_RunReaderSubscribesOnceNATSIsUp(t *testing.T) {
+	const subject = "test.nats_starts_late"
+	received := make(chan string, 1)
+	RegisterJob(subject, jobFunc(func(_ context.Context, body []byte) error {
+		received <- string(body)
+		return nil
+	}))
+	t.Cleanup(func() { jobRegistry.Delete(subject) })
+
+	addr, cancel, done := startReaderWithoutNATS(t)
+	startNATSServerAt(t, addr)
+
+	select {
+	case body := <-received:
+		test.Equals(t, "body", body)
+	case <-time.After(10 * time.Second): // the client retries every 2 seconds
+		t.Fatal("no message arrived after NATS came up")
+	}
+
+	cancel()
+	test.Ok(t, <-done, "expected a clean stop")
+}
+
+func TestQueue_RunReaderStopsWhileNATSIsDown(t *testing.T) {
+	const subject = "test.nats_never_starts"
+	RegisterJob(subject, jobFunc(func(context.Context, []byte) error { return nil }))
+	t.Cleanup(func() { jobRegistry.Delete(subject) })
+
+	_, cancel, done := startReaderWithoutNATS(t)
+	cancel()
+
+	select {
+	case err := <-done:
+		test.Ok(t, err, "expected a clean stop")
+	case <-time.After(5 * time.Second):
+		t.Fatal("RunReader did not stop while NATS was down")
+	}
 }
 
 func TestQueue_StartJobAfterStop(t *testing.T) {
