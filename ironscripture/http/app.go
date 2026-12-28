@@ -55,7 +55,7 @@ func NewApp(logger *slog.Logger, db verseStore, uiFS embed.FS) (App, error) {
 
 type route struct {
 	path    string
-	handler http.HandlerFunc
+	handler http.Handler
 }
 
 func (a *App) render(w http.ResponseWriter, r *http.Request, status int, page string, data interface{}) {

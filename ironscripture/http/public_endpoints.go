@@ -42,19 +42,19 @@ func (a App) AppRoutes() http.Handler {
 	routes := []route{
 		{
 			path:    "GET /dist/",
-			handler: http.StripPrefix("/dist", fileServer).(http.HandlerFunc),
+			handler: http.StripPrefix("/dist", fileServer),
 		},
 		{
 			path:    "GET /health",
-			handler: a.healthHandler,
+			handler: http.HandlerFunc(a.healthHandler),
 		},
 		{
 			path:    "GET /verse/{date}",
-			handler: a.showVerseHandler,
+			handler: http.HandlerFunc(a.showVerseHandler),
 		},
 		{
 			path:    "GET /",
-			handler: a.homeHandler,
+			handler: http.HandlerFunc(a.homeHandler),
 		},
 	}
 
