@@ -312,7 +312,7 @@ func TestGenerateVerseJob_Run_VerseSavedDuringBackoff(t *testing.T) {
 			return "# T 1:1\n\nBody", nil
 		}
 		// Stands in for another run that saves a verse before this one retries.
-		err := db.CreateVerse(ctx, store.CreateVerseParams{Date: "2025-05-24", Title: "Other 1:1", Verse: "Other body"})
+		_, err := db.CreateVerse(ctx, store.CreateVerseParams{Date: "2025-05-24", Title: "Other 1:1", Verse: "Other body"})
 		test.Ok(t, err, "failed to create verse")
 		return "", ironscripture.ErrResponseRejected
 	}
@@ -332,6 +332,36 @@ func TestGenerateVerseJob_Run_VerseSavedDuringBackoff(t *testing.T) {
 	test.Ok(t, err, "failed to get verse")
 	test.Assert(t, gotTitle == "Other 1:1", "expected the other run's verse to be kept, got %q", gotTitle)
 	test.Assert(t, calls == 1, "expected 1 call to claude, got %d", calls)
+	test.Assert(t, posts == 0, "expected no post to Bluesky, got %d", posts)
+}
+
+func TestGenerateVerseJob_Run_VerseSavedDuringRequest(t *testing.T) {
+	ctx := t.Context()
+	db, logger, claude, bluesky := setupMocksForSuccessCase(t, ctx, "")
+	t.Cleanup(func() {
+		test.Ok(t, db.Close(), "failed to close db")
+	})
+
+	claude.getClaudeResponseFunc = func(context.Context, string) (string, error) {
+		// Stands in for another run that saves a verse while this request is in flight.
+		_, err := db.CreateVerse(ctx, store.CreateVerseParams{Date: "2025-05-24", Title: "Other 1:1", Verse: "Other body"})
+		test.Ok(t, err, "failed to create verse")
+		return "# T 1:1\n\nBody", nil
+	}
+	posts := 0
+	bluesky.postFunc = func(context.Context, string) error {
+		posts++
+		return nil
+	}
+
+	j := NewGenerateVerseJob(db, logger, claude, bluesky)
+	j.timeFn = func() time.Time { return time.Date(2025, 5, 24, 0, 0, 0, 0, time.UTC) }
+	test.Ok(t, j.Run(ctx, nil), "failed to run job")
+
+	var gotTitle string
+	err := db.GetVerse(ctx, "2025-05-24", func(_, title, _ string) { gotTitle = title })
+	test.Ok(t, err, "failed to get verse")
+	test.Assert(t, gotTitle == "Other 1:1", "expected the other run's verse to be kept, got %q", gotTitle)
 	test.Assert(t, posts == 0, "expected no post to Bluesky, got %d", posts)
 }
 
@@ -451,7 +481,8 @@ func buildVerses(t *testing.T, n int, endDate string) []store.CreateVerseParams 
 
 func seed(t *testing.T, ctx context.Context, db store.DB, verses []store.CreateVerseParams) {
 	for _, v := range verses {
-		test.Ok(t, db.CreateVerse(ctx, v), "failed to create verse")
+		_, err := db.CreateVerse(ctx, v)
+		test.Ok(t, err, "failed to create verse")
 	}
 }
 

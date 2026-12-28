@@ -19,7 +19,7 @@ import (
 type mockDB struct {
 	listVersesFn  func(ctx context.Context, fn func(date, title, verse string), order store.ListOrdering) error
 	getVerseFn    func(ctx context.Context, dateString string, fn func(date, title, verse string)) error
-	createVerseFn func(ctx context.Context, params store.CreateVerseParams) error
+	createVerseFn func(ctx context.Context, params store.CreateVerseParams) (bool, error)
 	verseExistsFn func(ctx context.Context, dateString string) (bool, error)
 	closeFn       func() error
 }
@@ -35,11 +35,11 @@ func (m mockDB) GetVerse(ctx context.Context, dateString string, fn func(date, t
 	return nil
 }
 
-func (m mockDB) CreateVerse(ctx context.Context, params store.CreateVerseParams) error {
+func (m mockDB) CreateVerse(ctx context.Context, params store.CreateVerseParams) (bool, error) {
 	if m.createVerseFn != nil {
 		return m.createVerseFn(ctx, params)
 	}
-	return nil
+	return true, nil
 }
 
 func (m mockDB) VerseExists(ctx context.Context, dateString string) (bool, error) {

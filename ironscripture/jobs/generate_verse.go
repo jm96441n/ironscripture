@@ -95,7 +95,7 @@ func (j GenerateVerseJob) Run(ctx context.Context, _ []byte) error {
 		return nil
 	}
 
-	err = j.db.CreateVerse(ctx, store.CreateVerseParams{
+	created, err := j.db.CreateVerse(ctx, store.CreateVerseParams{
 		Date:       dateString,
 		Title:      generated.title,
 		Verse:      generated.verse,
@@ -104,6 +104,12 @@ func (j GenerateVerseJob) Run(ctx context.Context, _ []byte) error {
 	if err != nil {
 		logger.ErrorContext(ctx, "Error creating verse", slog.Any("err", err))
 		return err
+	}
+
+	// The post links to the saved verse, so don't post a different one.
+	if !created {
+		logger.InfoContext(ctx, "Verse was saved by another run", slog.String("date", dateString))
+		return nil
 	}
 
 	logger.InfoContext(ctx, "Generated message", slog.String("date", dateString), slog.String("message", generated.source))

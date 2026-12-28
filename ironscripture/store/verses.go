@@ -17,12 +17,19 @@ type CreateVerseParams struct {
 
 var ErrNoRows = errors.New("no rows in result set")
 
-func (d DB) CreateVerse(ctx context.Context, params CreateVerseParams) error {
-	_, err := d.db.ExecContext(ctx, "INSERT OR IGNORE INTO verses (date, title, verse, source_data) VALUES (?, ?, ?, ?)", params.Date, params.Title, params.Verse, params.SourceData)
+// CreateVerse saves a verse unless its date already has one. It reports whether
+// the verse was saved.
+func (d DB) CreateVerse(ctx context.Context, params CreateVerseParams) (bool, error) {
+	res, err := d.db.ExecContext(ctx, "INSERT OR IGNORE INTO verses (date, title, verse, source_data) VALUES (?, ?, ?, ?)", params.Date, params.Title, params.Verse, params.SourceData)
 	if err != nil {
-		return err
+		return false, err
 	}
-	return nil
+
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
 }
 
 func (d DB) ListRecentTitles(ctx context.Context, limit int) ([]string, error) {

@@ -41,9 +41,12 @@ func TestDB_CreateVerse_Success(t *testing.T) {
 		SourceData: "# Wheymen 5:5 \n\nHe who counts not his macros lives a life of despair, but he who measures his scoops shall achieve swoliness.\n",
 	}
 
-	err := db.CreateVerse(ctx, params)
+	created, err := db.CreateVerse(ctx, params)
 	if err != nil {
 		t.Fatalf("Expected no error, got: %v", err)
+	}
+	if !created {
+		t.Fatal("Expected the verse to be reported as created")
 	}
 
 	// Verify the verse was created
@@ -87,9 +90,12 @@ func TestDB_CreateVerse_DuplicateCreation(t *testing.T) {
 		Verse:      "Thou shalt squat deep, and thy quads shall grow mighty, and the temple of thy body shall be swole.",
 		SourceData: "# Quadricles 8:12\n\nThou shalt squat deep, and thy quads shall grow mighty, and the temple of thy body shall be swole.\n",
 	}
-	err = db.CreateVerse(ctx, params)
+	created, err := db.CreateVerse(ctx, params)
 	if err != nil {
 		t.Fatalf("Expected no error on first insert, got: %v", err)
+	}
+	if !created {
+		t.Fatal("Expected the first insert to be reported as created")
 	}
 
 	var newCount int
@@ -103,9 +109,12 @@ func TestDB_CreateVerse_DuplicateCreation(t *testing.T) {
 	}
 
 	// Try to insert the same verse again, should be no error as we use insert or ignore
-	err = db.CreateVerse(ctx, params)
+	created, err = db.CreateVerse(ctx, params)
 	if err != nil {
-		t.Fatal("Expected error on duplicate insert, got nil")
+		t.Fatalf("Expected no error on duplicate insert, got: %v", err)
+	}
+	if created {
+		t.Fatal("Expected the duplicate insert not to be reported as created")
 	}
 
 	var afterDupeInsertCount int
@@ -348,6 +357,7 @@ func extractTitles(t *testing.T, tv []CreateVerseParams) []string {
 func seedData(t *testing.T, db DB, ctx context.Context, data []CreateVerseParams) {
 	t.Helper()
 	for _, v := range data {
-		test.Ok(t, db.CreateVerse(ctx, v), "failed to create verse")
+		_, err := db.CreateVerse(ctx, v)
+		test.Ok(t, err, "failed to create verse")
 	}
 }
