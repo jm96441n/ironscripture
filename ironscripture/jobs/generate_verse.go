@@ -209,20 +209,22 @@ func wait(ctx context.Context, d time.Duration) error {
 	return ctx.Err()
 }
 
-// headingRegex matches the marker that starts the title line.
-var headingRegex = regexp.MustCompile(`(?m)^# `)
+// titleRegex matches a heading that has a chapter name, or at least one letter,
+// before a chapter:verse reference, and captures the text after the marker.
+var titleRegex = regexp.MustCompile(`(?m)^# (.*\pL.*\d+:\d+)`)
 
 // parseBody returns the title and verse from a response in the format that
-// prompt.txt asks for. It ignores text before the first heading, and everything
-// from the first code fence after it, because the response may be fenced like
-// the examples in the prompt. The title must be followed directly by a blank
-// line.
+// prompt.txt asks for. The title is the first heading with a chapter name and a
+// chapter:verse reference. It ignores text before the title, including other
+// headings, and everything from the first code fence after it, because the
+// response may be fenced like the examples in the prompt. The title must be
+// followed directly by a blank line.
 func parseBody(body string) (string, string, error) {
-	heading := headingRegex.FindStringIndex(body)
-	if heading == nil {
+	match := titleRegex.FindStringSubmatchIndex(body)
+	if match == nil {
 		return "", "", errInvalidVerseFormat
 	}
-	text, _, _ := strings.Cut(body[heading[1]:], "```")
+	text, _, _ := strings.Cut(body[match[2]:], "```")
 
 	title, verse, found := strings.Cut(text, "\n\n")
 	if !found || strings.Contains(title, "\n") {
@@ -230,7 +232,7 @@ func parseBody(body string) (string, string, error) {
 	}
 
 	title, verse = strings.TrimSpace(title), strings.TrimSpace(verse)
-	if title == "" || verse == "" {
+	if verse == "" {
 		return "", "", errInvalidVerseFormat
 	}
 	return title, verse, nil

@@ -378,6 +378,10 @@ func TestGenerateVerseJob_Run_InvalidFormat(t *testing.T) {
 		"fenced with no verse":        "```\n# T 1:1\n\n```\n\nLet me know!",
 		"blank line only after verse": "# T 1:1\nBody\n\nMore body",
 		"later heading is not used":   "# T 1:1\nBody\n\n# Notes\n\nThis is not a verse",
+		"refusal under a heading":     "# Note\n\nI can't do that",
+		"no chapter name":             "# 1:1\n\nBody",
+		"no chapter name, bold":       "# **1:1**\n\nBody",
+		"reference below the heading": "# Note\n\nI can't write T 1:1",
 	}
 
 	for name, response := range testCases {
@@ -406,16 +410,23 @@ func TestGenerateVerseJob_Run_InvalidFormat(t *testing.T) {
 	}
 }
 
-func TestGenerateVerseJob_Run_FencedResponse(t *testing.T) {
+func TestGenerateVerseJob_Run_ParsesResponse(t *testing.T) {
 	testCases := map[string]struct {
 		response string
+		title    string
 		verse    string
 	}{
-		"fenced":                          {"```\n# T 1:1\n\nBody\n```", "Body"},
-		"fenced with trailing chat":       {"```markdown\n# T 1:1\n\nBody\n```\n\nLet me know!", "Body"},
-		"fenced with leading chat":        {"Here you go:\n\n```\n# T 1:1\n\nBody\n```", "Body"},
-		"closing fence on the verse line": {"```\n# T 1:1\n\nBody```", "Body"},
-		"verse with paragraphs":           {"```\n# T 1:1\n\nBody\n\nMore body\n```", "Body\n\nMore body"},
+		"fenced":                          {"```\n# T 1:1\n\nBody\n```", "T 1:1", "Body"},
+		"fenced with trailing chat":       {"```markdown\n# T 1:1\n\nBody\n```\n\nLet me know!", "T 1:1", "Body"},
+		"fenced with leading chat":        {"Here you go:\n\n```\n# T 1:1\n\nBody\n```", "T 1:1", "Body"},
+		"closing fence on the verse line": {"```\n# T 1:1\n\nBody```", "T 1:1", "Body"},
+		"verse with paragraphs":           {"```\n# T 1:1\n\nBody\n\nMore body\n```", "T 1:1", "Body\n\nMore body"},
+		"heading before the title":        {"# Today's verse\n\n# T 1:1\n\nBody", "T 1:1", "Body"},
+		"heading before a fenced title":   {"# Today's verse\n\n```\n# T 1:1\n\nBody\n```", "T 1:1", "Body"},
+		"verse range":                     {"# T 1:5-6\n\nBody", "T 1:5-6", "Body"},
+		"verse range with an en dash":     {"# T 1:5–6\n\nBody", "T 1:5–6", "Body"},
+		"bold title":                      {"# **T 1:1**\n\nBody", "**T 1:1**", "Body"},
+		"text after the reference":        {"# T 1:1 (The Pump)\n\nBody", "T 1:1 (The Pump)", "Body"},
 	}
 
 	for name, tc := range testCases {
@@ -440,10 +451,10 @@ func TestGenerateVerseJob_Run_FencedResponse(t *testing.T) {
 				gotTitle, gotVerse = title, verse
 			})
 			test.Ok(t, err, "failed to get verse")
-			test.Assert(t, gotTitle == "T 1:1", "unexpected title %q", gotTitle)
+			test.Assert(t, gotTitle == tc.title, "unexpected title %q", gotTitle)
 			test.Assert(t, gotVerse == tc.verse, "unexpected verse %q", gotVerse)
 
-			wantPost := "T 1:1\n" + tc.verse + "\nRead more at https://ironscripture.com/verse/2025-05-24"
+			wantPost := tc.title + "\n" + tc.verse + "\nRead more at https://ironscripture.com/verse/2025-05-24"
 			test.Assert(t, len(posts) == 1 && posts[0] == wantPost, "unexpected posts %q", posts)
 		})
 	}
