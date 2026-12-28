@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"strings"
 
-	"github.com/anthropics/anthropic-sdk-go"
+	"github.com/anthropics/anthropic-sdk-go/v2"
 )
 
 // maxTokens covers thinking as well as the verse itself. The SDK requires
@@ -33,13 +33,10 @@ func NewClaudeClient(logger *slog.Logger) ClaudeClient {
 func (c ClaudeClient) GetClaudeResponse(ctx context.Context, prompt string) (string, error) {
 	message, err := c.client.Messages.New(ctx, anthropic.MessageNewParams{
 		MaxTokens: maxTokens,
-		Messages: []anthropic.MessageParam{{
-			Role: anthropic.MessageParamRoleUser,
-			Content: []anthropic.ContentBlockParamUnion{{
-				OfText: &anthropic.TextBlockParam{Text: prompt},
-			}},
-		}},
-		Model: "claude-sonnet-5-6", // SDK v1.84.0 has no constant for this model
+		Messages: []anthropic.MessageParam{
+			anthropic.NewUserMessage(anthropic.NewTextBlock(prompt)),
+		},
+		Model: anthropic.ModelClaudeSonnet5_6,
 	})
 	if err != nil {
 		c.logger.ErrorContext(ctx, "Error generating message", slog.Any("err", err))

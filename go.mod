@@ -3,7 +3,7 @@ module github.com/jm96441n/ironscripture
 go 1.27.5
 
 require (
-	github.com/anthropics/anthropic-sdk-go v1.84.0
+	github.com/anthropics/anthropic-sdk-go/v2 v2.27.0
 	github.com/jm96441n/assetid v0.4.0
 	github.com/nats-io/nats.go v1.56.0
 	github.com/pressly/goose/v3 v3.30.2
