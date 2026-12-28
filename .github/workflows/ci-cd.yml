@@ -11,6 +11,15 @@ on:
   push:
     branches: [main]
 
+# One run at a time, so two runs never apply terraform or deploy together.
+# Changes are detected per push, so every waiting run has to execute: the
+# default queue keeps only the newest and would drop the others' changes.
+# queue: max keeps up to 100.
+concurrency:
+  group: ci-cd-production
+  cancel-in-progress: false
+  queue: max
+
 jobs:
   detect-changes:
     name: Detect Infrastructure Changes
@@ -141,10 +150,11 @@ jobs:
     name: Provision Terraform
     runs-on: ubuntu-latest
     needs: [detect-changes, packer-build, lint-and-test]
-    # Infrastructure changes skipped here because an earlier job failed are not
-    # picked up by a later push unless it changes those files too. If nothing
-    # newer has been pushed, re-run the failed jobs. Otherwise run this workflow
-    # with force_infrastructure, which also builds a new image.
+    # Infrastructure changes skipped here because an earlier job failed or the
+    # run was cancelled are not picked up by a later push unless it changes those
+    # files too. If nothing newer has been pushed, re-run the failed or cancelled
+    # jobs. Otherwise run this workflow with force_infrastructure, which also
+    # builds a new image.
     if: |
       !cancelled() &&
       github.ref == 'refs/heads/main' && needs.lint-and-test.result == 'success' &&
@@ -341,8 +351,9 @@ jobs:
     name: Deploy to Production
     runs-on: ubuntu-latest
     needs: [detect-changes, lint-and-test, terraform]
+    # A status function is needed so that a skipped terraform doesn't skip deploy.
     if: |
-      always() &&
+      !cancelled() &&
       github.ref == 'refs/heads/main' && needs.lint-and-test.result == 'success' && (needs.terraform.result == 'success' || needs.terraform.result == 'skipped')
     steps:
       - name: Checkout code
