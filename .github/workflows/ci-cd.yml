@@ -366,6 +366,8 @@ jobs:
     if: |
       !cancelled() &&
       github.ref == 'refs/heads/main' && needs.lint-and-test.result == 'success' && (needs.terraform.result == 'success' || needs.terraform.result == 'skipped')
+    outputs:
+      key_artifact_id: ${{ steps.upload_key.outputs.artifact-id }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -398,6 +400,7 @@ jobs:
       # The cleanup job needs the public key to remove it from the server.
       # Upload it before the key is authorized, and never upload the private key.
       - name: Upload SSH public key as artifact
+        id: upload_key
         uses: actions/upload-artifact@v7
         with:
           name: ssh-public-key
@@ -531,14 +534,35 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      # Download the ephemeral public key so it can be removed from the server
+      # Download the ephemeral public key so it can be removed from the server.
+      # With pattern instead of name, a missing artifact is not an error.
       - name: Download SSH public key
         uses: actions/download-artifact@v8
         with:
-          name: ssh-public-key
+          pattern: ssh-public-key
+          merge-multiple: true
           path: ssh-public-key
 
+      # Deploy uploads the key before authorizing it, so no artifact normally means
+      # there is nothing to remove. Look for the file instead of relying on deploy's
+      # result or output: a deploy whose runner died may not report its output. If
+      # the output says a key was uploaded, a missing file is an error.
+      - name: Check for a Key to Remove
+        id: key
+        run: |
+          if [ -f ssh-public-key/id_ed25519.pub ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "$KEY_ARTIFACT_ID" ]; then
+            echo "::error::Deploy uploaded its SSH public key, but the artifact is gone. Remove the ephemeral-ci-key entry from the server by hand."
+            exit 1
+          else
+            echo "Deploy uploaded no SSH key, nothing to remove"
+          fi
+        env:
+          KEY_ARTIFACT_ID: ${{ needs.deploy.outputs.key_artifact_id }}
+
       - name: Remove SSH Key with Ansible
+        if: steps.key.outputs.found == 'true'
         run: |
           # Install Ansible if needed
           sudo apt-get update
