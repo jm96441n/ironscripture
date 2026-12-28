@@ -4,46 +4,39 @@ import (
 	"context"
 	"embed"
 	"fmt"
+	"io/fs"
 	"log/slog"
-	"os"
-	"time"
 
 	"github.com/pressly/goose/v3"
 )
 
+// RunMigrations applies all pending migrations. It uses its own goose provider
+// because goose's package-level functions share global state, which isn't safe
+// when several databases are migrated at once.
 func (d DB) RunMigrations(ctx context.Context, logger *slog.Logger, migrationsFS embed.FS) error {
-	logger.Info("running migrations")
-	ctx, cancel := context.WithTimeout(ctx, time.Second*2)
-	defer cancel()
+	logger.InfoContext(ctx, "running migrations")
 
-	goose.SetLogger(gooseLogger{ctx: ctx, logger: logger})
-
-	goose.SetBaseFS(migrationsFS)
-
-	if err := goose.SetDialect("sqlite"); err != nil {
-		return err
-	}
-
-	err := goose.Up(d.db, "migrations")
+	migrations, err := fs.Sub(migrationsFS, "migrations")
 	if err != nil {
-		return err
+		return fmt.Errorf("opening migrations directory: %w", err)
 	}
 
-	logger.Info("ran goose up, closing db")
+	provider, err := goose.NewProvider(goose.DialectSQLite3, d.db, migrations)
+	if err != nil {
+		return fmt.Errorf("creating goose provider: %w", err)
+	}
+
+	// Don't close the provider: that would close d.db.
+	results, err := provider.Up(ctx)
+	if err != nil {
+		return fmt.Errorf("applying migrations: %w", err)
+	}
+
+	for _, result := range results {
+		logger.DebugContext(ctx, "applied migration", slog.String("result", result.String()))
+	}
+
+	logger.InfoContext(ctx, "finished running migrations", slog.Int("applied", len(results)))
 
 	return nil
-}
-
-type gooseLogger struct {
-	ctx    context.Context
-	logger *slog.Logger
-}
-
-func (n gooseLogger) Fatalf(format string, v ...interface{}) {
-	n.logger.ErrorContext(n.ctx, fmt.Sprintf(format, v...))
-	os.Exit(1)
-}
-
-func (n gooseLogger) Printf(format string, v ...interface{}) {
-	n.logger.DebugContext(n.ctx, fmt.Sprintf(format, v...))
 }
