@@ -1,13 +1,17 @@
 package queue
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log/slog"
+	"net"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nats-io/nats.go"
 
@@ -58,4 +62,75 @@ func TestQueue_HandleMessage(t *testing.T) {
 			test.Assert(t, strings.Contains(entry.Error, tc.jobErr.Error()), "expected the job error to be logged, got %q", entry.Error)
 		})
 	}
+}
+
+// startNATSServer runs a server that speaks just enough of the NATS protocol to
+// deliver two messages to each subscription. It returns the server's URL.
+func startNATSServer(t *testing.T) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	test.Ok(t, err, "failed to listen")
+	t.Cleanup(func() { l.Close() })
+
+	go func() {
+		conn, err := l.Accept()
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+
+		fmt.Fprint(conn, "INFO {\"server_id\":\"test\",\"max_payload\":1048576}\r\n")
+		lines := bufio.NewScanner(conn)
+		for lines.Scan() {
+			fields := strings.Fields(lines.Text())
+			if len(fields) == 0 {
+				continue
+			}
+			switch fields[0] {
+			case "PING":
+				fmt.Fprint(conn, "PONG\r\n")
+			case "SUB": // SUB <subject> <queue group> <sid>
+				msg := fmt.Sprintf("MSG %s %s 4\r\nbody\r\n", fields[1], fields[3])
+				fmt.Fprint(conn, msg+msg)
+			}
+		}
+	}()
+
+	return "nats://" + l.Addr().String()
+}
+
+func TestQueue_RunReaderWaitsForRunningJob(t *testing.T) {
+	const subject = "test.run_reader"
+	started, cancelled, finish := make(chan struct{}, 2), make(chan struct{}, 2), make(chan struct{})
+	RegisterJob(subject, jobFunc(func(ctx context.Context, _ []byte) error {
+		started <- struct{}{}
+		<-ctx.Done()
+		cancelled <- struct{}{}
+		<-finish
+		return ctx.Err()
+	}))
+	t.Cleanup(func() { jobRegistry.Delete(subject) })
+
+	t.Setenv("NATS_ENDPOINT", startNATSServer(t))
+	q, err := New(slog.New(slog.DiscardHandler))
+	test.Ok(t, err, "failed to connect")
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- q.RunReader(ctx) }()
+
+	<-started
+	cancel()
+	<-cancelled
+
+	select {
+	case <-done:
+		t.Fatal("RunReader returned while a job was running")
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	close(finish)
+	test.Ok(t, <-done, "expected a clean stop")
+	test.Assert(t, len(started) == 0, "expected no job to start during shutdown")
 }

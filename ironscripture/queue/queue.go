@@ -28,6 +28,10 @@ type Queue struct {
 	logger     *slog.Logger
 	subs       []*nats.Subscription
 	mu         sync.Mutex
+
+	jobsMu   sync.Mutex // guards stopping, and stops jobs from starting during jobs.Wait
+	stopping bool
+	jobs     sync.WaitGroup
 }
 
 func New(logger *slog.Logger) (*Queue, error) {
@@ -43,6 +47,9 @@ func New(logger *slog.Logger) (*Queue, error) {
 	}, nil
 }
 
+// RunReader runs registered jobs as messages arrive, until ctx is done. It then
+// closes the queue and waits for running jobs to return. Jobs get ctx, so they
+// see the cancellation, but the wait has no time limit.
 func (q *Queue) RunReader(ctx context.Context) error {
 	logger := q.logger.With("component", "queue_initializer")
 	logger.InfoContext(ctx, "initializing queue reader")
@@ -59,6 +66,11 @@ func (q *Queue) RunReader(ctx context.Context) error {
 
 	// Start listening on queues with the ironscripture-workers group
 	err := q.StartListening(ctx, subjects, queueGroup, func(msg *nats.Msg) {
+		if !q.startJob() {
+			q.logger.WarnContext(ctx, "dropped message during shutdown", slog.String("subject", msg.Subject))
+			return
+		}
+		defer q.jobs.Done()
 		q.handleMessage(ctx, msg)
 	})
 	if err != nil {
@@ -71,7 +83,31 @@ func (q *Queue) RunReader(ctx context.Context) error {
 	// Keep the goroutine alive
 	<-ctx.Done()
 	logger.InfoContext(ctx, "shutting down queue reader")
+	q.stopJobs()
+	// Unsubscribe before waiting, so that new messages go to another worker.
+	q.Close()
+	q.jobs.Wait()
+	logger.InfoContext(ctx, "queue reader shut down")
 	return nil
+}
+
+// startJob reports whether a job may start. If so, the caller must call
+// q.jobs.Done when the job returns.
+func (q *Queue) startJob() bool {
+	q.jobsMu.Lock()
+	defer q.jobsMu.Unlock()
+
+	if q.stopping {
+		return false
+	}
+	q.jobs.Add(1)
+	return true
+}
+
+func (q *Queue) stopJobs() {
+	q.jobsMu.Lock()
+	defer q.jobsMu.Unlock()
+	q.stopping = true
 }
 
 // handleMessage runs the job registered for the message's subject. Core NATS does

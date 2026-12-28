@@ -2,9 +2,11 @@ package metrics
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
+	"sync"
 
 	slogmulti "github.com/samber/slog-multi"
 	"go.opentelemetry.io/contrib/bridges/otelslog"
@@ -37,7 +39,7 @@ type TelemetryProvider interface {
 	IncreaseUserRegisteredCounter(context.Context, *slog.Logger)
 	IncreseInvitationAcceptedCounter(context.Context, *slog.Logger)
 	MeterInt64Counter(metric Metric) (otelmetric.Int64Counter, error)
-	Shutdown(ctx context.Context)
+	Shutdown(ctx context.Context) error
 	MeterProvider() otelmetric.MeterProvider
 	TracerProvider() *trace.TracerProvider
 	Logger() *slog.Logger
@@ -118,11 +120,23 @@ func (t *telemetry) TracerProvider() *trace.TracerProvider {
 	return t.tracerProvider
 }
 
-// Shutdown shuts down the logger, meter, and tracer.
-func (t *telemetry) Shutdown(ctx context.Context) {
-	t.lp.Shutdown(ctx)
-	t.meterProvider.Shutdown(ctx)
-	t.tracerProvider.Shutdown(ctx)
+// Shutdown flushes and shuts down the logger, meter, and tracer. They run at the
+// same time so that a slow one doesn't use up the time the others have.
+func (t *telemetry) Shutdown(ctx context.Context) error {
+	shutdowns := []func(context.Context) error{
+		t.lp.Shutdown,
+		t.meterProvider.Shutdown,
+		t.tracerProvider.Shutdown,
+	}
+	errs := make([]error, len(shutdowns))
+
+	var wg sync.WaitGroup
+	for i, shutdown := range shutdowns {
+		wg.Go(func() { errs[i] = shutdown(ctx) })
+	}
+	wg.Wait()
+
+	return errors.Join(errs...)
 }
 
 func SpanFromContext(ctx context.Context, spanName string) (context.Context, oteltrace.Span, *otelhttp.Labeler) {
