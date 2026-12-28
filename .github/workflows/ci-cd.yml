@@ -66,22 +66,9 @@ jobs:
         with:
           version: '1.12.0'
 
-      # Cache apt packages
-      - name: Cache apt packages
-        uses: actions/cache@v6
-        id: apt-cache
-        with:
-          path: /var/cache/apt/archives
-          key: ${{ runner.os }}-apt-${{ hashFiles('**/apt-packages.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-apt-
-
       - name: Install dependencies
         run: |
-          echo "jq ansible" > apt-packages.txt
-          if [ "${{ steps.apt-cache.outputs.cache-hit }}" != "true" ]; then
-            sudo apt-get update
-          fi
+          sudo apt-get update
           sudo apt-get install -y jq ansible
           ansible --version
 
@@ -446,28 +433,9 @@ jobs:
           SSH_PUBLIC_KEY_PATH: '~/.ssh/id_ed25519.pub'
           SSH_PRIVATE_KEY_PATH: '~/.ssh/server_key'
 
-      # Cache Ruby gems
-      - name: Cache Ruby gems
-        uses: actions/cache@v6
-        with:
-          path: vendor/bundle
-          key: ${{ runner.os }}-gems-${{ hashFiles('**/Gemfile.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-gems-
-
       - name: Install Kamal
         run: |
           gem install kamal --no-document
-
-      # Cache apt packages
-      - name: Cache apt packages for Deploy
-        uses: actions/cache@v6
-        id: apt-deploy-cache
-        with:
-          path: /var/cache/apt/archives
-          key: ${{ runner.os }}-apt-deploy-${{ hashFiles('**/deploy-apt-packages.txt') }}
-          restore-keys: |
-            ${{ runner.os }}-apt-deploy-
 
       # Both values go into the collector's settings in config/deploy.yml. A new
       # server has no Docker yet, so install it before reading the group ID.
