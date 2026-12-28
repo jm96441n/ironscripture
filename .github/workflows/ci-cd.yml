@@ -5,6 +5,14 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
+# One run at a time, so overlapping runs can't publish out of order. Re-running an
+# old run still publishes its old commit.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+
 jobs:
   lint-and-test:
     name: Lint and Test
@@ -47,3 +55,40 @@ jobs:
 
       - name: Validate OTEL collector config
         run: ./otel/validate-config.sh
+
+  publish-image:
+    name: Publish Image
+    needs: lint-and-test
+    # workflow_dispatch can run on any branch.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          # .git is part of the build context.
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The apps VM deploys this tag automatically.
+      - name: Build and push production image
+        uses: docker/build-push-action@v7
+        with:
+          # Without a path, the action builds from a Git URL, which leaves out
+          # .git, and Go can't set vcs.revision.
+          context: .
+          target: prod
+          push: true
+          tags: ghcr.io/jm96441n/ironscripture:main
