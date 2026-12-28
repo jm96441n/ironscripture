@@ -98,7 +98,7 @@ func TestHomeHandler(t *testing.T) {
 			},
 		}
 
-		app, err := NewApp(logger, db, ui.TemplateFS)
+		app, err := NewApp(logger, db, ui.TemplateFS, "")
 		if err != nil {
 			t.Fatalf("Failed to create app: %v", err)
 		}
@@ -140,7 +140,7 @@ func TestHomeHandler(t *testing.T) {
 			},
 		}
 
-		app, err := NewApp(logger, db, ui.TemplateFS)
+		app, err := NewApp(logger, db, ui.TemplateFS, "")
 		if err != nil {
 			t.Fatalf("Failed to create app: %v", err)
 		}
@@ -168,7 +168,7 @@ func TestHomeHandler(t *testing.T) {
 			},
 		}
 
-		app, err := NewApp(logger, db, ui.TemplateFS)
+		app, err := NewApp(logger, db, ui.TemplateFS, "")
 		if err != nil {
 			t.Fatalf("Failed to create app: %v", err)
 		}
@@ -193,9 +193,9 @@ func TestHealthHandler(t *testing.T) {
 			},
 		}
 
-		app := App{
-			logger: logger,
-			db:     db,
+		app, err := NewApp(logger, db, ui.TemplateFS, "abc123")
+		if err != nil {
+			t.Fatalf("Failed to create app: %v", err)
 		}
 
 		r := httptest.NewRequest("GET", "/health", nil)
@@ -216,6 +216,7 @@ func TestHealthHandler(t *testing.T) {
 		var response struct {
 			Status  string `json:"status"`
 			Version string `json:"version"`
+			Commit  string `json:"commit"`
 		}
 
 		if err := json.NewDecoder(w.Body).Decode(&response); err != nil {
@@ -228,6 +229,10 @@ func TestHealthHandler(t *testing.T) {
 
 		if response.Version != "1.0.0" {
 			t.Errorf("Expected version %q, got %q", "1.0.0", response.Version)
+		}
+
+		if response.Commit != "abc123" {
+			t.Errorf("Expected commit %q, got %q", "abc123", response.Commit)
 		}
 	})
 

@@ -34,7 +34,7 @@ func TestShowVerseHandler(t *testing.T) {
 			},
 		}
 
-		app, err := NewApp(logger, db, ui.TemplateFS)
+		app, err := NewApp(logger, db, ui.TemplateFS, "")
 		if err != nil {
 			t.Fatalf("Failed to create app: %v", err)
 		}
@@ -85,7 +85,7 @@ func TestShowVerseHandler(t *testing.T) {
 			},
 		}
 
-		app, err := NewApp(logger, db, ui.TemplateFS)
+		app, err := NewApp(logger, db, ui.TemplateFS, "")
 		if err != nil {
 			t.Fatalf("Failed to create app: %v", err)
 		}
@@ -125,7 +125,7 @@ func TestShowVerseHandler(t *testing.T) {
 			},
 		}
 
-		app, err := NewApp(logger, db, ui.TemplateFS)
+		app, err := NewApp(logger, db, ui.TemplateFS, "")
 		if err != nil {
 			t.Fatalf("Failed to create app: %v", err)
 		}
@@ -158,7 +158,7 @@ func TestShowVerseHandler(t *testing.T) {
 			},
 		}
 
-		app, err := NewApp(logger, db, ui.TemplateFS)
+		app, err := NewApp(logger, db, ui.TemplateFS, "")
 		if err != nil {
 			t.Fatalf("Failed to create app: %v", err)
 		}
@@ -195,7 +195,7 @@ func TestShowVerseHandler(t *testing.T) {
 			},
 		}
 
-		app, err := NewApp(logger, db, ui.TemplateFS)
+		app, err := NewApp(logger, db, ui.TemplateFS, "")
 		if err != nil {
 			t.Fatalf("Failed to create app: %v", err)
 		}
@@ -225,7 +225,7 @@ func TestShowVerseHandler(t *testing.T) {
 			},
 		}
 
-		app, err := NewApp(logger, db, ui.TemplateFS)
+		app, err := NewApp(logger, db, ui.TemplateFS, "")
 		if err != nil {
 			t.Fatalf("Failed to create app: %v", err)
 		}
@@ -255,7 +255,7 @@ func TestShowVerseHandler(t *testing.T) {
 			},
 		}
 
-		app, err := NewApp(logger, db, ui.TemplateFS)
+		app, err := NewApp(logger, db, ui.TemplateFS, "")
 		if err != nil {
 			t.Fatalf("Failed to create app: %v", err)
 		}

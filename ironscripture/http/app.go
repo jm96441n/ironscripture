@@ -26,9 +26,11 @@ type App struct {
 	templateCache map[string]*template.Template
 	db            verseStore
 	loader        *assetid.Loader
+	commit        string
 }
 
-func NewApp(logger *slog.Logger, db verseStore, uiFS embed.FS) (App, error) {
+// NewApp returns an App that reports commit, the SHA it was built from, in /health.
+func NewApp(logger *slog.Logger, db verseStore, uiFS embed.FS, commit string) (App, error) {
 	assetDir, err := fs.Sub(uiFS, "dist")
 	if err != nil {
 		logger.Error(err.Error())
@@ -44,6 +46,7 @@ func NewApp(logger *slog.Logger, db verseStore, uiFS embed.FS) (App, error) {
 		logger: logger,
 		db:     db,
 		loader: loader,
+		commit: commit,
 	}
 
 	if err := app.initTemplateCache(uiFS); err != nil {

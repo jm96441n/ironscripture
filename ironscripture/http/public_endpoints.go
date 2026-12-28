@@ -156,16 +156,19 @@ func (a App) showVerseHandler(w http.ResponseWriter, r *http.Request) {
 	a.render(w, r, http.StatusOK, "verse.gohtml", pd)
 }
 
-// healthHandler responds with a 200 OK status to indicate the service is up and running
+// healthHandler responds with a 200 OK status to indicate the service is up and
+// running, and says which commit it was built from.
 func (a App) healthHandler(w http.ResponseWriter, r *http.Request) {
 	type HealthResponse struct {
 		Status  string `json:"status"`
 		Version string `json:"version"`
+		Commit  string `json:"commit"` // empty if the build had no VCS info
 	}
 
 	response := HealthResponse{
 		Status:  "ok",
 		Version: "1.0.0",
+		Commit:  a.commit,
 	}
 
 	w.Header().Set("Content-Type", "application/json")

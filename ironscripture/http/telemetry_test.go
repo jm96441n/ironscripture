@@ -57,7 +57,7 @@ func TestInstrumentedRoutesRecordsEachRequestOnce(t *testing.T) {
 					return nil
 				},
 			}
-			app, err := NewApp(slog.New(slog.DiscardHandler), db, ui.TemplateFS)
+			app, err := NewApp(slog.New(slog.DiscardHandler), db, ui.TemplateFS, "")
 			if err != nil {
 				t.Fatalf("Failed to create app: %v", err)
 			}

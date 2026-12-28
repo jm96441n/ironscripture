@@ -155,7 +155,7 @@ func run() int {
 	verseJob := jobs.NewGenerateVerseJob(db, logger, client, blueSkyClient)
 	queue.RegisterJob(verseJob.Subject(), verseJob)
 
-	a, err := srv.NewApp(logger, db, ui.TemplateFS)
+	a, err := srv.NewApp(logger, db, ui.TemplateFS, version)
 	if err != nil {
 		logger.ErrorContext(ctx, "Error creating app", slog.Any("err", err))
 		return 1
