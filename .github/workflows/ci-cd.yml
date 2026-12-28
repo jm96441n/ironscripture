@@ -27,7 +27,7 @@ jobs:
           fetch-depth: 0
 
       - name: Check for changes
-        uses: dorny/paths-filter@v2
+        uses: dorny/paths-filter@v4
         id: filter
         with:
           filters: |
@@ -62,7 +62,7 @@ jobs:
 
       # Cache apt packages
       - name: Cache apt packages
-        uses: actions/cache@v3
+        uses: actions/cache@v6
         id: apt-cache
         with:
           path: /var/cache/apt/archives
@@ -172,7 +172,7 @@ jobs:
 
       # Cache Terraform plugins and modules
       - name: Cache Terraform
-        uses: actions/cache@v3
+        uses: actions/cache@v6
         with:
           path: |
             ~/.terraform.d/plugin-cache
@@ -421,7 +421,7 @@ jobs:
 
       # Cache Ruby gems
       - name: Cache Ruby gems
-        uses: actions/cache@v3
+        uses: actions/cache@v6
         with:
           path: vendor/bundle
           key: ${{ runner.os }}-gems-${{ hashFiles('**/Gemfile.lock') }}
@@ -434,7 +434,7 @@ jobs:
 
       # Cache apt packages
       - name: Cache apt packages for Deploy
-        uses: actions/cache@v3
+        uses: actions/cache@v6
         id: apt-deploy-cache
         with:
           path: /var/cache/apt/archives
