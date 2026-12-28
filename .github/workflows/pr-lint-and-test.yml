@@ -5,28 +5,6 @@ on:
     branches: [main]
 
 jobs:
-  tf-lint:
-    name: TF Lint
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v4
-        with:
-          terraform_version: '1.11.4'
-          terraform_wrapper: false
-
-      - name: Run tf fmt
-        run: |
-          if [ "$(terraform fmt -check -recursive ./infra/terraform/ | wc -l)" -gt 0 ]; then
-            echo "tf files need to be formatted with 'terraform fmt':"
-            terraform fmt -check -recursive ./infra/terraform/ 
-            exit 1
-          fi
-
   lint-go:
     name: Lint
     runs-on: ubuntu-latest
@@ -77,7 +55,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Validate OTEL collector config
-        run: ./infra/otel/validate-config.sh
+        run: ./otel/validate-config.sh
 
   docker-build-dev:
     name: Docker Build Dev

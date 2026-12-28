@@ -24,9 +24,8 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// Docker kills the container 10 seconds after it asks it to stop, and Kamal does
-// not change that for apps behind its proxy. These run one after another, so
-// their sum must stay below 10 seconds.
+// Docker and Podman kill a container 10 seconds after they ask it to stop. These
+// run one after another, so their sum must stay below 10 seconds.
 const (
 	drainTimeout          = 5 * time.Second // requests and jobs
 	dbCloseTimeout        = 1 * time.Second

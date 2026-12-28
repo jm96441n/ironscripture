@@ -9,14 +9,12 @@
 
 !Dockerfile
 !Makefile
-!**/**/secrets
 
 /data/**
 
 tmp/**
 .envrc
 .git
-**/**/secret.pass
 
 # Local env files, keys and databases. "!*.*" above un-ignores them, and jj
 # records every file that isn't ignored.
@@ -28,6 +26,8 @@ tmp/**
 *.db-shm
 *.db-wal
 
+# infra/terraform is gone, but terraform destroy will be run from an older
+# revision. Its leftovers hold credentials, so keep jj from recording them.
 **/**/*.tfstate*
 **/**/.terraform/**
 

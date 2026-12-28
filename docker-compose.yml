@@ -36,7 +36,7 @@ services:
       - '4317:4317' # OTLP gRPC receiver
       - '4318:4318' # OTLP http receiver
     volumes:
-      - ./infra/otel/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml
+      - ./otel/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - /var/lib/docker/containers/:/var/lib/docker/containers
     networks:

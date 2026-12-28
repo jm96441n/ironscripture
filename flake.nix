@@ -17,15 +17,7 @@
       devShells = forAllSystems (
         system:
         let
-          pkgs = import nixpkgs {
-            inherit system;
-            config.allowUnfreePredicate =
-              pkg:
-              builtins.elem (lib.getName pkg) [
-                "packer"
-                "terraform"
-              ];
-          };
+          pkgs = nixpkgs.legacyPackages.${system};
         in
         {
           default = pkgs.mkShell {
@@ -34,16 +26,6 @@
               go-tools # staticcheck
               goose
               gotestsum
-            ];
-          };
-
-          # Image builds and deploys: nix develop .#infra
-          infra = pkgs.mkShell {
-            packages = with pkgs; [
-              ansible
-              kamal
-              packer
-              terraform
             ];
           };
         }

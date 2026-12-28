@@ -48,20 +48,3 @@ check-fmt:
 
 .PHONY: lint
 lint: check-fmt vet staticcheck
-### INFRA/DEPLOY
-
-.PHONY: pkr
-pkr:
-	cd ./infra/packer && packer build .
-
-.PHONY: tf-plan
-tf-plan:
-	cd ./infra/terraform && terraform plan -out=tfplan
-
-.PHONY: tf-apply
-tf-apply: tf-plan
-	cd ./infra/terraform && terraform apply "tfplan"
-
-.PHONY: deploy
-deploy:
-	kamal deploy

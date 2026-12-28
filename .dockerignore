@@ -1,18 +1,14 @@
 # .git is deliberately not listed: Go stamps vcs.revision from it in the builder
 # stage, and the app logs that at startup and reports it as its service version.
 
-# Secrets and local environment. secret.pass and .kamal/secrets are tracked, so
-# leaving them out makes Go stamp vcs.modified=true. Nothing reads that value.
-# Their committed contents are still readable from .git in the builder.
+# Secrets and local environment
 **/.env*
-**/secret.pass
 **/*.pem
 **/*.key
 **/id_rsa*
 **/id_ed25519*
-.kamal/secrets*
 
-# Terraform state, plans and variables
+# Terraform leftovers from working on an older revision
 **/.terraform/
 **/*.tfstate*
 **/*.tfvars*
