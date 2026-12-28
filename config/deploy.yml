@@ -65,8 +65,14 @@ accessories:
       secret:
         - HONEYCOMB_API_KEY
     port: '127.0.0.1:4317:4317' # OTLP gRPC receiver
+    # CI sets both variables. It reboots the collector when config-hash on the
+    # server differs from the repo, and reads the group ID from the server's
+    # docker socket. To boot the collector by hand, set DOCKER_GID to the output of
+    # stat -c %g /var/run/docker.sock on the server; without it the boot fails.
+    labels:
+      config-hash: '<%= ENV["COLLECTOR_CONFIG_HASH"] %>'
     options:
-      user: 10001:988
+      user: '10001:<%= ENV.fetch("DOCKER_GID", "docker-gid-not-set") %>'
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     files:

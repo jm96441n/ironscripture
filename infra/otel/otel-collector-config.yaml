@@ -10,6 +10,9 @@ receivers:
   docker_stats:
     endpoint: unix:///var/run/docker.sock
     collection_interval: 10s
+    # The default, 1.25, is refused by Docker 29 and the collector then exits.
+    # 1.44 needs Docker 25 or later.
+    api_version: '1.44'
 
 processors:
   batch:

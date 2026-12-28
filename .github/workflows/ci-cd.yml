@@ -28,7 +28,6 @@ jobs:
       packer_changes: ${{ steps.filter.outputs.packer }}
       terraform_changes: ${{ steps.filter.outputs.terraform }}
       infrastructure_changes: ${{ steps.filter.outputs.infrastructure }}
-      otel_config_changes: ${{ steps.filter.outputs.otel_config }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -47,8 +46,6 @@ jobs:
               - 'infra/terraform/**'
             infrastructure:
               - 'infra/**'
-            otel_config:
-              - 'infra/otel/**'
 
   packer-build:
     name: Build Packer Image
@@ -349,6 +346,9 @@ jobs:
       - name: Run tests
         run: go test -v ./...
 
+      - name: Validate OTEL collector config
+        run: ./infra/otel/validate-config.sh
+
   deploy:
     name: Deploy to Production
     runs-on: ubuntu-latest
@@ -360,8 +360,9 @@ jobs:
     # - If nothing newer was pushed, re-run the cancelled jobs.
     # - If terraform had created a new server, and terraform itself was cancelled
     #   or a newer push exists, check that the SERVER_IP repo variable has the new
-    #   IP and that the volume is mounted, then run kamal setup by hand with that
-    #   SERVER_IP, because later runs would choose kamal deploy.
+    #   IP and that the volume is mounted, then run kamal server bootstrap and
+    #   kamal setup by hand with that SERVER_IP, because later runs would choose
+    #   kamal deploy. kamal setup also needs DOCKER_GID; see config/deploy.yml.
     if: |
       !cancelled() &&
       github.ref == 'refs/heads/main' && needs.lint-and-test.result == 'success' && (needs.terraform.result == 'success' || needs.terraform.result == 'skipped')
@@ -463,6 +464,19 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-apt-deploy-
 
+      # Both values go into the collector's settings in config/deploy.yml. A new
+      # server has no Docker yet, so install it before reading the group ID.
+      - name: Read Collector Settings
+        run: |
+          kamal server bootstrap
+          DOCKER_GID=$(ssh "root@$SERVER_IP" stat -c %g /var/run/docker.sock)
+          CONFIG_HASH=$({ echo "$DOCKER_GID"; cat config/deploy.yml infra/otel/otel-collector-config.yaml; } | sha256sum | cut -d ' ' -f 1)
+          echo "DOCKER_GID=$DOCKER_GID" >> "$GITHUB_ENV"
+          echo "COLLECTOR_CONFIG_HASH=$CONFIG_HASH" >> "$GITHUB_ENV"
+        env:
+          KAMAL_REGISTRY_PASSWORD: ${{ secrets.KAMAL_REGISTRY_PASSWORD }}
+          SERVER_IP: ${{ needs.terraform.outputs.vps_ip || vars.SERVER_IP }}
+
       - name: Deploy with Kamal
         run: |
           # Determine if we need setup or just deploy
@@ -480,15 +494,32 @@ jobs:
           BLUESKY_PASSWORD: ${{ secrets.BLUESKY_PASSWORD }}
           SERVER_IP: ${{ needs.terraform.outputs.vps_ip || vars.SERVER_IP }}
 
-      - name: Reboot OTEL Collector if Config Changed
-        if: needs.detect-changes.outputs.otel_config_changes == 'true'
+      # Kamal doesn't update accessories on deploy. Comparing with what is running,
+      # not with the last push, also picks up changes whose own deploy failed.
+      - name: Compare Collector Config with Server
+        id: collector
         run: |
-          echo "OTEL collector configuration has changed, rebooting collector..."
-          kamal accessory reboot collector
+          DEPLOYED_HASH=$(docker ps --all --filter 'name=^ironscripture-collector$' --format '{{.Label "config-hash"}}')
+          echo "Deployed: ${DEPLOYED_HASH:-none}, wanted: $COLLECTOR_CONFIG_HASH"
+          if [ "$DEPLOYED_HASH" != "$COLLECTOR_CONFIG_HASH" ]; then
+            echo "reboot=true" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          DOCKER_HOST: ssh://root@${{ needs.terraform.outputs.vps_ip || vars.SERVER_IP }}
+
+      - name: Reboot OTEL Collector if Config Changed
+        if: steps.collector.outputs.reboot == 'true'
+        run: kamal accessory reboot collector
         env:
           KAMAL_REGISTRY_PASSWORD: ${{ secrets.KAMAL_REGISTRY_PASSWORD }}
           HONEYCOMB_API_KEY: ${{ secrets.HONEYCOMB_API_KEY }}
           SERVER_IP: ${{ needs.terraform.outputs.vps_ip || vars.SERVER_IP }}
+
+      # Runs on every deploy, so a broken collector keeps failing until it is fixed.
+      - name: Check OTEL Collector Stays Up
+        run: ./infra/otel/check-running.sh ironscripture-collector
+        env:
+          DOCKER_HOST: ssh://root@${{ needs.terraform.outputs.vps_ip || vars.SERVER_IP }}
 
   cleanup:
     name: Cleanup Ephemeral Resources

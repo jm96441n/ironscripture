@@ -69,6 +69,16 @@ jobs:
       - name: Run tests
         run: go test -v ./...
 
+  validate-otel-config:
+    name: Validate OTEL Collector Config
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Validate OTEL collector config
+        run: ./infra/otel/validate-config.sh
+
   docker-build-dev:
     name: Docker Build Dev
     runs-on: ubuntu-latest
