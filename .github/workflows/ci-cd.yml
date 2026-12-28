@@ -197,8 +197,10 @@ jobs:
           terraform_version: '1.11.4'
           terraform_wrapper: false
 
+      # The cached .terraform records the backend settings it was created with, and
+      # init fails when they differ from providers.tf. -reconfigure ignores them.
       - name: Terraform Init
-        run: terraform init
+        run: terraform init -reconfigure
         working-directory: infra/terraform
         env:
           TF_VAR_do_token: ${{ secrets.DO_TOKEN }}

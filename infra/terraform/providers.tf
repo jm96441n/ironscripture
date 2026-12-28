@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.9"
+  required_version = ">= 1.11"
   required_providers {
     digitalocean = {
       source  = "digitalocean/digitalocean"
@@ -16,9 +16,10 @@ terraform {
   }
 
   backend "s3" {
-    bucket = "ironscripture-terraform-state"
-    key    = "terraform.tfstate"
-    region = "us-east-1"
+    bucket       = "ironscripture-terraform-state"
+    key          = "terraform.tfstate"
+    region       = "us-east-1"
+    use_lockfile = true
   }
 }
 
