@@ -47,7 +47,7 @@ jobs:
         run: go mod verify
 
       - name: Install staticcheck
-        run: go install honnef.co/go/tools/cmd/staticcheck@latest
+        run: go install honnef.co/go/tools/cmd/staticcheck@2026.2.2
 
       - name: Lint
         run: make lint
