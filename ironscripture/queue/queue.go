@@ -78,7 +78,7 @@ func (q *Queue) RunReader(ctx context.Context) error {
 		return err
 	}
 
-	logger.InfoContext(ctx, "successfully started listening on queues")
+	logger.InfoContext(ctx, "registered all queue subscriptions")
 
 	// Keep the goroutine alive
 	<-ctx.Done()
@@ -181,7 +181,7 @@ func (qr *Queue) StartListening(ctx context.Context, subjects []string, queueGro
 			return err
 		}
 
-		qr.logger.InfoContext(ctx, "successfully subscribed",
+		qr.logger.InfoContext(ctx, "registered subscription",
 			slog.String("subject", subject),
 			slog.String("queue", queueGroup),
 			slog.Int("queue_len", len(qr.subs)+1))

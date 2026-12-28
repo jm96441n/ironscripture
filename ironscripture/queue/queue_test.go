@@ -10,7 +10,9 @@ import (
 	"log/slog"
 	"net"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -211,6 +213,132 @@ func TestQueue_RunReaderStopsWhileNATSIsDown(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("RunReader did not stop while NATS was down")
 	}
+}
+
+// natsDialer fails like a refused connection until it is told to connect.
+type natsDialer struct {
+	mu    sync.Mutex
+	up    bool
+	fails int
+	conn  net.Conn
+}
+
+func (d *natsDialer) Dial(network, addr string) (net.Conn, error) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+
+	if !d.up {
+		d.fails++
+		return nil, errors.New("connection refused")
+	}
+	conn, err := net.Dial(network, addr)
+	d.conn = conn
+	return conn, err
+}
+
+func (d *natsDialer) allow() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.up = true
+}
+
+// disconnect breaks the connection and makes later attempts fail.
+func (d *natsDialer) disconnect() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.up, d.fails = false, 0
+	d.conn.Close()
+}
+
+func (d *natsDialer) failures() int {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.fails
+}
+
+// lockedBuffer is a log buffer that can be read while others write to it.
+type lockedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *lockedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *lockedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func waitFor(t *testing.T, what string, done func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for !done() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out waiting for %s", what)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestNATSClient_LogsFirstConnectFailureOfEachOutage(t *testing.T) {
+	var logs lockedBuffer
+	logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelError}))
+	dialer := &natsDialer{}
+
+	t.Setenv("NATS_ENDPOINT", startNATSServer(t))
+	client, err := NewNATSClient(logger,
+		nats.SetCustomDialer(dialer), nats.ReconnectWait(time.Millisecond), nats.ReconnectJitter(0, 0))
+	test.Ok(t, err, "expected the client to keep trying")
+	t.Cleanup(client.Close)
+
+	assertFailuresLogged := func(want int) {
+		t.Helper()
+		waitFor(t, "failed attempts", func() bool { return dialer.failures() >= 10 })
+		waitFor(t, "the failure to be logged", func() bool { return strings.Count(logs.String(), "\n") >= want })
+		got := logs.String()
+		test.Assert(t, strings.Count(got, "\n") == want, "expected %d log lines, got %s", want, got)
+		test.Assert(t, strings.Count(got, "connection refused") == want, "expected the cause in each line, got %s", got)
+	}
+	assertFailuresLogged(1)
+
+	dialer.allow()
+	waitFor(t, "the connection", client.IsConnected)
+	dialer.disconnect()
+	assertFailuresLogged(2)
+}
+
+func TestConnectFailureLogger(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var logs bytes.Buffer
+		l := &connectFailureLogger{logger: slog.New(slog.NewTextHandler(&logs, nil))}
+		assertLines := func(want int, when string) {
+			t.Helper()
+			got := strings.Count(logs.String(), "\n")
+			test.Assert(t, got == want, "%s: expected %d log lines, got %d", when, want, got)
+		}
+		refused := errors.New("connection refused")
+
+		l.failed(nats.ErrNoServers)
+		assertLines(0, "error without a cause")
+		l.failed(refused)
+		assertLines(1, "first failure")
+
+		time.Sleep(connectFailureLogInterval - time.Second)
+		l.failed(refused)
+		assertLines(1, "within the interval")
+		time.Sleep(time.Second)
+		l.failed(refused)
+		assertLines(2, "after the interval")
+
+		l.connected()
+		l.failed(refused)
+		assertLines(3, "new outage")
+	})
 }
 
 func TestQueue_StartJobAfterStop(t *testing.T) {

@@ -172,7 +172,7 @@ func TestServe_KeepsServingWhenReaderFails(t *testing.T) {
 	readerFailed := make(chan struct{})
 	reader := readerFunc(func(context.Context) error {
 		defer close(readerFailed)
-		return errors.New("NATS client is not connected")
+		return errors.New("reader failed")
 	})
 	server := &http.Server{Addr: freeAddr(t), Handler: http.NotFoundHandler()}
 
