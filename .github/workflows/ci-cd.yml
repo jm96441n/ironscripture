@@ -399,6 +399,7 @@ jobs:
 
       # The cleanup job needs the public key to remove it from the server.
       # Upload it before the key is authorized, and never upload the private key.
+      # A run can be re-run for 30 days, and cleanup may still need the key then.
       - name: Upload SSH public key as artifact
         id: upload_key
         uses: actions/upload-artifact@v7
@@ -406,7 +407,7 @@ jobs:
           name: ssh-public-key
           path: /tmp/ssh-public-key/id_ed25519.pub
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 30
 
       - name: Setup SSH Access with Ansible
         id: ssh_setup
@@ -553,7 +554,7 @@ jobs:
           if [ -f ssh-public-key/id_ed25519.pub ]; then
             echo "found=true" >> "$GITHUB_OUTPUT"
           elif [ -n "$KEY_ARTIFACT_ID" ]; then
-            echo "::error::Deploy uploaded its SSH public key, but the artifact is gone. Remove the ephemeral-ci-key entry from the server by hand."
+            echo "::error::Deploy uploaded its SSH public key, but the artifact is gone. Check /root/.ssh/authorized_keys on the server for an ephemeral-ci-key entry and remove it if present."
             exit 1
           else
             echo "Deploy uploaded no SSH key, nothing to remove"
