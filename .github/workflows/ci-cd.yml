@@ -383,6 +383,7 @@ jobs:
         run: |
           # Generate SSH key (ED25519) without passphrase
           mkdir -p ~/.ssh /tmp/ssh-public-key
+          # remove-ssh-key.yml finds the key by this type and comment
           ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -N "" -C "ephemeral-ci-key"
 
           # upload-artifact skips hidden paths, so copy the public key out of ~/.ssh
@@ -397,9 +398,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ansible
 
-      # The cleanup job needs the public key to remove it from the server.
+      # This artifact tells the cleanup job that there may be keys to remove.
       # Upload it before the key is authorized, and never upload the private key.
-      # A run can be re-run for 30 days, and cleanup may still need the key then.
+      # A run can be re-run for 30 days, and cleanup may still need it then.
       - name: Upload SSH public key as artifact
         id: upload_key
         uses: actions/upload-artifact@v7
@@ -535,7 +536,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      # Download the ephemeral public key so it can be removed from the server.
+      # The public key shows that deploy may have authorized a key on the server.
       # With pattern instead of name, a missing artifact is not an error.
       - name: Download SSH public key
         uses: actions/download-artifact@v8
@@ -554,7 +555,7 @@ jobs:
           if [ -f ssh-public-key/id_ed25519.pub ]; then
             echo "found=true" >> "$GITHUB_OUTPUT"
           elif [ -n "$KEY_ARTIFACT_ID" ]; then
-            echo "::error::Deploy uploaded its SSH public key, but the artifact is gone. Check /root/.ssh/authorized_keys on the server for an ephemeral-ci-key entry and remove it if present."
+            echo "::error::Deploy uploaded its SSH public key, but the artifact is gone. Check /root/.ssh/authorized_keys on the server for ephemeral-ci-key entries and remove any that are present."
             exit 1
           else
             echo "Deploy uploaded no SSH key, nothing to remove"
@@ -562,29 +563,25 @@ jobs:
         env:
           KEY_ARTIFACT_ID: ${{ needs.deploy.outputs.key_artifact_id }}
 
-      - name: Remove SSH Key with Ansible
+      - name: Remove SSH Keys with Ansible
         if: steps.key.outputs.found == 'true'
         run: |
           # Install Ansible if needed
           sudo apt-get update
           sudo apt-get install -y ansible
 
-          # Set up the ephemeral public key to remove
-          mkdir -p ~/.ssh
-          cp ssh-public-key/id_ed25519.pub ~/.ssh/id_ed25519.pub
-
           # Setup server key for initial access
+          mkdir -p ~/.ssh
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/server_key
           chmod 600 ~/.ssh/server_key
 
           # Add server to known hosts
           ssh-keyscan -H ${{ needs.terraform.outputs.vps_ip || vars.SERVER_IP }} >> ~/.ssh/known_hosts
 
-          # Run Ansible playbook to remove the ephemeral key
+          # Run Ansible playbook to remove all ephemeral keys, including earlier attempts'
           ansible-playbook -i ./infra/ansible/inventory.yml ./infra/ansible/remove-ssh-key.yml
 
-          echo "Ephemeral SSH key removed from server"
+          echo "Ephemeral SSH keys removed from server"
         env:
           SERVER_IP: ${{ needs.terraform.outputs.vps_ip || vars.SERVER_IP }}
-          SSH_PUBLIC_KEY_PATH: '~/.ssh/id_ed25519.pub'
           SSH_PRIVATE_KEY_PATH: '~/.ssh/server_key'

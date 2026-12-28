@@ -1,23 +1,23 @@
 ---
-# Playbook to remove an ephemeral SSH key from the server
+# Playbook to remove all ephemeral CI SSH keys from the server
 # This playbook is idempotent and can be run multiple times
 
-- name: Remove ephemeral SSH key from server
+- name: Remove ephemeral CI SSH keys from server
   hosts: ironscripture
   become: true
   gather_facts: false
-  vars:
-    ssh_key_path: "{{ lookup('env', 'SSH_PUBLIC_KEY_PATH') }}"
-  
+
   tasks:
-    - name: Read public key
-      ansible.builtin.set_fact:
-        ssh_public_key: "{{ lookup('file', ssh_key_path) }}"
-      delegate_to: localhost
-      
-    - name: Remove ephemeral public SSH key
+    # An earlier attempt of a re-run deploy may have left its key behind, so
+    # remove every key that CI generated, not only the latest. No other run can
+    # be using one: the ci-cd-production concurrency group in ci-cd.yml allows
+    # one run at a time.
+    # The regexp matches whole lines in the form deploy's ssh-keygen writes, so a
+    # key whose comment only contains ephemeral-ci-key is kept. Keep it in sync
+    # with the key type and comment in ci-cd.yml.
+    - name: Remove all ephemeral CI public SSH keys
       ansible.builtin.lineinfile:
         path: /root/.ssh/authorized_keys
-        line: "{{ ssh_public_key }}"
+        regexp: '^ssh-ed25519 [A-Za-z0-9+/=]+ ephemeral-ci-key$'
         state: absent
         backup: true
