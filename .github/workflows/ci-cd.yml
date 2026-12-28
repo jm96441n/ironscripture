@@ -359,8 +359,9 @@ jobs:
     # - If Kamal's deploy lock was left behind, run kamal lock release.
     # - If nothing newer was pushed, re-run the cancelled jobs.
     # - If terraform had created a new server, and terraform itself was cancelled
-    #   or a newer push exists, check that the volume is mounted and run kamal
-    #   setup by hand, because later runs would choose kamal deploy.
+    #   or a newer push exists, check that the SERVER_IP repo variable has the new
+    #   IP and that the volume is mounted, then run kamal setup by hand with that
+    #   SERVER_IP, because later runs would choose kamal deploy.
     if: |
       !cancelled() &&
       github.ref == 'refs/heads/main' && needs.lint-and-test.result == 'success' && (needs.terraform.result == 'success' || needs.terraform.result == 'skipped')
