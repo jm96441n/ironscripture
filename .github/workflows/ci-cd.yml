@@ -354,6 +354,13 @@ jobs:
     runs-on: ubuntu-latest
     needs: [detect-changes, lint-and-test, terraform]
     # A status function is needed so that a skipped terraform doesn't skip deploy.
+    # Cancelling the run also stops a deploy that is already running. To recover,
+    # wait until nothing is deploying, then:
+    # - If Kamal's deploy lock was left behind, run kamal lock release.
+    # - If nothing newer was pushed, re-run the cancelled jobs.
+    # - If terraform had created a new server, and terraform itself was cancelled
+    #   or a newer push exists, check that the volume is mounted and run kamal
+    #   setup by hand, because later runs would choose kamal deploy.
     if: |
       !cancelled() &&
       github.ref == 'refs/heads/main' && needs.lint-and-test.result == 'success' && (needs.terraform.result == 'success' || needs.terraform.result == 'skipped')
