@@ -22,7 +22,7 @@ jobs:
       otel_config_changes: ${{ steps.filter.outputs.otel_config }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -53,7 +53,7 @@ jobs:
       (needs.detect-changes.outputs.packer_changes == 'true' || inputs.force_infrastructure == true)
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Packer
         uses: hashicorp/setup-packer@main
@@ -101,7 +101,7 @@ jobs:
           echo "Built image ID: ${IMAGE_ID}"
 
       - name: Update Repository Variable
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           IMAGE_ID: ${{ steps.extract_image_id.outputs.image_id }}
         with:
@@ -155,7 +155,7 @@ jobs:
       ip_changed: ${{ steps.terraform_output.outputs.ip_changed }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Set up SSH key for use with Terraform
       - name: Setup SSH
@@ -182,7 +182,7 @@ jobs:
             ${{ runner.os }}-terraform-
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: '1.11.4'
           terraform_wrapper: false
@@ -257,7 +257,7 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
 
       - name: Update Repository Variable
-        uses: actions/github-script@v7
+        uses: actions/github-script@v9
         env:
           VPS_IP: ${{ steps.terraform_output.outputs.vps_ip }}
         with:
@@ -303,10 +303,10 @@ jobs:
       always() && github.ref == 'refs/heads/main' && (needs.detect-changes.result == 'success')
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           # cache: true
@@ -346,7 +346,7 @@ jobs:
       github.ref == 'refs/heads/main' && needs.lint-and-test.result == 'success' && (needs.terraform.result == 'success' || needs.terraform.result == 'skipped')
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Ruby
         uses: ruby/setup-ruby@v1
@@ -376,7 +376,7 @@ jobs:
       # The cleanup job needs the public key to remove it from the server.
       # Upload it before the key is authorized, and never upload the private key.
       - name: Upload SSH public key as artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ssh-public-key
           path: /tmp/ssh-public-key/id_ed25519.pub
@@ -476,11 +476,11 @@ jobs:
     if: always()
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # Download the ephemeral public key so it can be removed from the server
       - name: Download SSH public key
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: ssh-public-key
           path: ssh-public-key
