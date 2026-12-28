@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/nats-io/nats.go"
@@ -27,11 +28,22 @@ func (l *connectFailureLogger) failed(err error) {
 	if errors.Is(err, nats.ErrNoServers) {
 		return
 	}
-	if !l.lastLogged.IsZero() && time.Since(l.lastLogged) < connectFailureLogInterval {
+	// Auth errors skip the limit, because nats.go gives up after a few of them.
+	if !isAuthError(err) && !l.lastLogged.IsZero() && time.Since(l.lastLogged) < connectFailureLogInterval {
 		return
 	}
 	l.lastLogged = time.Now()
 	l.logger.ErrorContext(context.Background(), "failed to connect to NATS", slog.Any("error", err))
+}
+
+// isAuthError reports whether the server rejected the login. It compares text,
+// because the callback gets the server's own message. For an expired or revoked
+// user, errors.Is does not match that to nats.ErrAuthExpired or ErrAuthRevoked.
+func isAuthError(err error) bool {
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "authorization violation") ||
+		strings.Contains(msg, "authentication expired") ||
+		strings.Contains(msg, "authentication revoked")
 }
 
 // connected ends the outage, so that the first failure of the next one is logged.
@@ -45,7 +57,8 @@ type NATSClient struct {
 }
 
 // NewNATSClient connects to NATS_ENDPOINT. If NATS is down, it returns a client
-// that keeps trying to connect. The given options override the default ones.
+// that keeps trying to connect, until a server rejects the login twice in a row
+// with the same error. The given options override the default ones.
 func NewNATSClient(logger *slog.Logger, options ...nats.Option) (*NATSClient, error) {
 	natsEndpoint := os.Getenv("NATS_ENDPOINT")
 	if natsEndpoint == "" {

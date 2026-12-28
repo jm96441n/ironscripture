@@ -312,6 +312,65 @@ func TestNATSClient_LogsFirstConnectFailureOfEachOutage(t *testing.T) {
 	assertFailuresLogged(2)
 }
 
+// startRejectingNATSServer runs a server that answers every login with the given
+// error. It returns the server's URL.
+func startRejectingNATSServer(t *testing.T, authErr string) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	test.Ok(t, err, "failed to listen")
+	t.Cleanup(func() { l.Close() })
+
+	go func() {
+		for {
+			conn, err := l.Accept()
+			if err != nil {
+				return
+			}
+			fmt.Fprint(conn, "INFO {\"server_id\":\"test\",\"max_payload\":1048576}\r\n")
+			lines := bufio.NewScanner(conn)
+			for lines.Scan() {
+				if lines.Text() == "PING" {
+					fmt.Fprintf(conn, "-ERR '%s'\r\n", authErr)
+					break
+				}
+			}
+			conn.Close()
+		}
+	}()
+
+	return "nats://" + l.Addr().String()
+}
+
+func TestNATSClient_LogsRejectedLoginAfterRefusedConnection(t *testing.T) {
+	for _, authErr := range []string{
+		"Authorization Violation",
+		"User Authentication Expired",
+		"User Authentication Revoked",
+		"Account Authentication Expired",
+	} {
+		t.Run(authErr, func(t *testing.T) {
+			var logs lockedBuffer
+			logger := slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelError}))
+			dialer := &natsDialer{}
+
+			t.Setenv("NATS_ENDPOINT", startRejectingNATSServer(t, authErr))
+			client, err := NewNATSClient(logger,
+				nats.SetCustomDialer(dialer), nats.ReconnectWait(time.Millisecond), nats.ReconnectJitter(0, 0))
+			test.Ok(t, err, "expected the client to keep trying")
+			t.Cleanup(client.Close)
+			waitFor(t, "the refused connection to be logged", func() bool {
+				return strings.Contains(logs.String(), "connection refused")
+			})
+
+			dialer.allow()
+			waitFor(t, "the client to give up", client.conn.IsClosed)
+			waitFor(t, "both rejections to be logged", func() bool {
+				return strings.Count(logs.String(), authErr) == 2
+			})
+		})
+	}
+}
+
 func TestConnectFailureLogger(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var logs bytes.Buffer
@@ -338,6 +397,14 @@ func TestConnectFailureLogger(t *testing.T) {
 		l.connected()
 		l.failed(refused)
 		assertLines(3, "new outage")
+
+		for i, authErr := range []error{
+			nats.ErrAuthorization, nats.ErrAuthExpired, nats.ErrAuthRevoked, nats.ErrAccountAuthExpired,
+		} {
+			l.failed(authErr)
+			assertLines(4+i, "auth error within the interval")
+			test.Assert(t, strings.Contains(logs.String(), authErr.Error()), "expected %q to be logged", authErr)
+		}
 	})
 }
 
