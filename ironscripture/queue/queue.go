@@ -7,6 +7,9 @@ import (
 	"sync"
 
 	"github.com/nats-io/nats.go"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const (
@@ -111,8 +114,12 @@ func (q *Queue) stopJobs() {
 }
 
 // handleMessage runs the job registered for the message's subject. Core NATS does
-// not redeliver messages, so a job error is only logged.
+// not redeliver messages, so a job error is only logged. The span links the job's
+// logs and requests in one trace.
 func (qr *Queue) handleMessage(ctx context.Context, msg *nats.Msg) {
+	ctx, span := otel.Tracer("queue").Start(ctx, "process "+msg.Subject, trace.WithSpanKind(trace.SpanKindConsumer))
+	defer span.End()
+
 	qr.logger.InfoContext(ctx, "received message",
 		slog.String("subject", msg.Subject),
 		slog.String("data", string(msg.Data)))
@@ -123,6 +130,7 @@ func (qr *Queue) handleMessage(ctx context.Context, msg *nats.Msg) {
 	}
 
 	if err := job.Run(ctx, msg.Data); err != nil {
+		span.SetStatus(codes.Error, err.Error())
 		qr.logger.ErrorContext(ctx, "job failed",
 			slog.String("subject", msg.Subject),
 			slog.Any("error", err))

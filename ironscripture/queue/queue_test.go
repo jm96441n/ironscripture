@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"strings"
@@ -16,6 +17,11 @@ import (
 	"time"
 
 	"github.com/nats-io/nats.go"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/jm96441n/ironscripture/test"
 )
@@ -63,6 +69,46 @@ func TestQueue_HandleMessage(t *testing.T) {
 			test.Assert(t, entry.Subject == subject, "expected the subject to be logged, got %q", entry.Subject)
 			test.Assert(t, strings.Contains(entry.Error, tc.jobErr.Error()), "expected the job error to be logged, got %q", entry.Error)
 		})
+	}
+}
+
+// spanIDHandler records the span that each log line belongs to.
+type spanIDHandler struct {
+	slog.Handler
+	spanIDs *[]trace.SpanID
+}
+
+func (h spanIDHandler) Handle(ctx context.Context, _ slog.Record) error {
+	*h.spanIDs = append(*h.spanIDs, trace.SpanContextFromContext(ctx).SpanID())
+	return nil
+}
+
+func TestQueue_HandleMessageTracesJob(t *testing.T) {
+	spans := tracetest.NewSpanRecorder()
+	previous := otel.GetTracerProvider()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)))
+	t.Cleanup(func() { otel.SetTracerProvider(previous) })
+
+	const subject = "test.trace_job"
+	var jobSpanID trace.SpanID
+	RegisterJob(subject, jobFunc(func(ctx context.Context, _ []byte) error {
+		jobSpanID = trace.SpanContextFromContext(ctx).SpanID()
+		return errors.New("no verse today")
+	}))
+	t.Cleanup(func() { jobRegistry.Delete(subject) })
+
+	var logSpanIDs []trace.SpanID
+	q := &Queue{logger: slog.New(spanIDHandler{slog.NewTextHandler(io.Discard, nil), &logSpanIDs})}
+	q.handleMessage(t.Context(), &nats.Msg{Subject: subject})
+
+	test.Assert(t, len(spans.Ended()) == 1, "expected one span, got %d", len(spans.Ended()))
+	span := spans.Ended()[0]
+	test.Equals(t, "process "+subject, span.Name())
+	test.Equals(t, codes.Error, span.Status().Code)
+	test.Equals(t, span.SpanContext().SpanID(), jobSpanID)
+	test.Assert(t, len(logSpanIDs) == 2, "expected two log lines, got %d", len(logSpanIDs))
+	for _, id := range logSpanIDs {
+		test.Equals(t, span.SpanContext().SpanID(), id)
 	}
 }
 
