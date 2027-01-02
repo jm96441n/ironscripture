@@ -13,7 +13,8 @@ type DB struct {
 
 func NewDB(ctx context.Context, logger *slog.Logger, dsn string) (DB, error) {
 	logger.Info("setting up db")
-	db, err := sql.Open("sqlite", dsn)
+	// The default busy timeout is 0, so a read in progress would make the daily save fail.
+	db, err := sql.Open("sqlite", dsn+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		logger.ErrorContext(ctx, "Error opening database", slog.Any("err", err))
 		return DB{}, err
