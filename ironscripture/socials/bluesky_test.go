@@ -848,7 +848,7 @@ func TestCreateThreadAndReplyPosts(t *testing.T) {
 		textWithLink := "Check out https://example.com for more info."
 
 		// Post the text
-		_, err := client.CreatePost(context.Background(), textWithLink)
+		_, err := client.createPost(context.Background(), textWithLink, nil)
 		if err != nil {
 			t.Errorf("Expected no error, got %v", err)
 		}
@@ -895,4 +895,116 @@ func TestCreateThreadAndReplyPosts(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestCreateThreadErrors(t *testing.T) {
+	// postServer accepts every login and session check. It answers the nth post request (from 1)
+	// with failStatus and failBody, and accepts the others as post1, post2, ...
+	postServer := func(t *testing.T, failOn, failStatus int, failBody string) (client *BlueSkyClient, accepted *[]postRecord, calls map[string]int) {
+		accepted = &[]postRecord{}
+		calls = make(map[string]int)
+
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			endpoint := strings.TrimPrefix(r.URL.Path, "/xrpc/com.atproto.")
+			calls[endpoint]++
+
+			switch endpoint {
+			case "server.createSession":
+				fmt.Fprint(w, `{"accessJwt":"new-token"}`)
+			case "server.getSession":
+				w.WriteHeader(http.StatusOK)
+			case "repo.createRecord":
+				if calls[endpoint] == failOn {
+					w.WriteHeader(failStatus)
+					fmt.Fprint(w, failBody)
+					return
+				}
+				var req postRequest
+				if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+					t.Errorf("decoding post request: %v", err)
+				}
+				*accepted = append(*accepted, req.Record)
+				fmt.Fprintf(w, `{"uri":"uri%d","cid":"cid%d"}`, len(*accepted), len(*accepted))
+			}
+		}))
+		t.Cleanup(server.Close)
+
+		client = NewBlueSkyClient(slog.New(slog.DiscardHandler), BlueSkyConfig{
+			APIHost:  server.URL,
+			Handle:   "test.user",
+			Password: "test-password",
+			Enabled:  true,
+		})
+		client.accessJWT = "old-token"
+		return client, accepted, calls
+	}
+
+	for _, status := range []int{http.StatusBadRequest, http.StatusInternalServerError} {
+		t.Run(fmt.Sprintf("returns the response body and does not retry after a %d", status), func(t *testing.T) {
+			body := `{"error":"InvalidRequest","message":"bad record"}`
+			client, _, calls := postServer(t, 1, status, body)
+
+			err := client.Post(context.Background(), "Test post")
+			if err == nil || !strings.Contains(err.Error(), body) {
+				t.Errorf("Expected error containing %q, got %v", body, err)
+			}
+			if calls["repo.createRecord"] != 1 {
+				t.Errorf("Expected 1 post request, got %d", calls["repo.createRecord"])
+			}
+		})
+	}
+
+	t.Run("returns the response body of a 401", func(t *testing.T) {
+		client, _, _ := postServer(t, 1, http.StatusUnauthorized, `{"error":"AuthMissing"}`)
+
+		_, err := client.createPost(context.Background(), "Test post", nil)
+		if err == nil || !strings.Contains(err.Error(), "AuthMissing") {
+			t.Errorf("Expected error containing the response body, got %v", err)
+		}
+	})
+
+	// 300 is the limit, so these are three chunks without a sentence end or space to split at
+	chunks := []string{strings.Repeat("a", 300), strings.Repeat("b", 300), strings.Repeat("c", 300)}
+
+	for _, tt := range []struct {
+		name   string
+		chunks []string
+		failOn int
+	}{
+		{"single post", chunks[:1], 1},
+		{"second chunk of a thread", chunks, 2},
+	} {
+		t.Run("logs in again after a 401 on "+tt.name, func(t *testing.T) {
+			client, accepted, calls := postServer(t, tt.failOn, http.StatusUnauthorized, `{"error":"ExpiredToken"}`)
+
+			if err := client.Post(context.Background(), strings.Join(tt.chunks, "")); err != nil {
+				t.Fatalf("Expected no error, got %v", err)
+			}
+
+			if calls["server.createSession"] != 1 {
+				t.Errorf("Expected 1 login, got %d", calls["server.createSession"])
+			}
+			if len(*accepted) != len(tt.chunks) {
+				t.Fatalf("Expected %d accepted posts, got %d", len(tt.chunks), len(*accepted))
+			}
+			for i, post := range *accepted {
+				if post.Text != tt.chunks[i] {
+					t.Errorf("Post %d has the wrong text %q", i+1, post.Text)
+				}
+				if i == 0 {
+					if post.Reply != nil {
+						t.Errorf("Expected the first post not to be a reply, got %+v", *post.Reply)
+					}
+					continue
+				}
+				want := reply{
+					Root:   reference{URI: "uri1", CID: "cid1"},
+					Parent: reference{URI: fmt.Sprintf("uri%d", i), CID: fmt.Sprintf("cid%d", i)},
+				}
+				if post.Reply == nil || *post.Reply != want {
+					t.Errorf("Post %d: expected reply %+v, got %+v", i+1, want, post.Reply)
+				}
+			}
+		})
+	}
 }
