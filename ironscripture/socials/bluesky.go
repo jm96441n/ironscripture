@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -287,8 +288,8 @@ func SplitTextForThread(text string) []string {
 	return chunks
 }
 
-// CreatePost creates a single post on BlueSky
-func (c *BlueSkyClient) CreatePost(ctx context.Context, text string) (*postResponse, error) {
+// createPost creates a single post on BlueSky. reply is nil for the first post of a thread.
+func (c *BlueSkyClient) createPost(ctx context.Context, text string, reply *reply) (*postResponse, error) {
 	// If we have a token but it's not valid, clear it to force a new login
 	if c.accessJWT != "" && !c.ValidateSession(ctx) {
 		c.logger.InfoContext(ctx, "Bluesky session is invalid before post, logging in again")
@@ -311,6 +312,7 @@ func (c *BlueSkyClient) CreatePost(ctx context.Context, text string) (*postRespo
 		Record: postRecord{
 			Text:      text,
 			CreatedAt: time.Now().UTC(),
+			Reply:     reply,
 			Facets:    facets,
 		},
 	}
@@ -336,96 +338,22 @@ func (c *BlueSkyClient) CreatePost(ctx context.Context, text string) (*postRespo
 	}
 	defer resp.Body.Close()
 
-	if resp.StatusCode == http.StatusUnauthorized {
+	if resp.StatusCode != http.StatusOK {
+		// The body holds Bluesky's reason; a partial read is still useful, so the read error is ignored
+		reason, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+
+		if resp.StatusCode != http.StatusUnauthorized {
+			return nil, fmt.Errorf("post request failed with status code: %d: %s", resp.StatusCode, reason)
+		}
+
 		c.logger.InfoContext(ctx, "Unauthorized when posting, session might be expired - will retry with new login")
 		c.accessJWT = "" // Clear token to force login on next attempt
-		return nil, fmt.Errorf("unauthorized when posting, session may be expired")
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("post request failed with status code: %d", resp.StatusCode)
+		return nil, fmt.Errorf("unauthorized when posting, session may be expired: %s", reason)
 	}
 
 	var postResp postResponse
 	if err := json.NewDecoder(resp.Body).Decode(&postResp); err != nil {
 		return nil, fmt.Errorf("error decoding post response: %w", err)
-	}
-
-	return &postResp, nil
-}
-
-// CreateReplyPost creates a reply to an existing post
-func (c *BlueSkyClient) CreateReplyPost(ctx context.Context, text string, rootURI, rootCID, parentURI, parentCID string) (*postResponse, error) {
-	// If we have a token but it's not valid, clear it to force a new login
-	if c.accessJWT != "" && !c.ValidateSession(ctx) {
-		c.logger.InfoContext(ctx, "Bluesky session is invalid before reply, logging in again")
-		c.accessJWT = ""
-	}
-
-	// Login if we don't have a token
-	if c.accessJWT == "" {
-		if err := c.Login(ctx); err != nil {
-			return nil, fmt.Errorf("failed to log in before posting: %w", err)
-		}
-	}
-
-	// Create facets for any links in the text
-	facets := createLinkFacets(text)
-
-	reqBody := postRequest{
-		Collection: "app.bsky.feed.post",
-		Repo:       c.handle,
-		Record: postRecord{
-			Text:      text,
-			CreatedAt: time.Now().UTC(),
-			Facets:    facets,
-			Reply: &reply{
-				Root: reference{
-					CID: rootCID,
-					URI: rootURI,
-				},
-				Parent: reference{
-					CID: parentCID,
-					URI: parentURI,
-				},
-			},
-		},
-	}
-
-	body, err := json.Marshal(reqBody)
-	if err != nil {
-		return nil, fmt.Errorf("error marshaling reply request: %w", err)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
-		fmt.Sprintf("%s/xrpc/com.atproto.repo.createRecord", c.apiHost),
-		bytes.NewReader(body))
-	if err != nil {
-		return nil, fmt.Errorf("error creating reply request: %w", err)
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", c.accessJWT))
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("error performing reply request: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode == http.StatusUnauthorized {
-		c.logger.InfoContext(ctx, "Unauthorized when posting reply, session might be expired - will retry with new login")
-		c.accessJWT = "" // Clear token to force login on next attempt
-		return nil, fmt.Errorf("unauthorized when posting reply, session may be expired")
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("reply request failed with status code: %d", resp.StatusCode)
-	}
-
-	var postResp postResponse
-	if err := json.NewDecoder(resp.Body).Decode(&postResp); err != nil {
-		return nil, fmt.Errorf("error decoding reply response: %w", err)
 	}
 
 	return &postResp, nil
@@ -438,80 +366,32 @@ func (c *BlueSkyClient) CreateThread(ctx context.Context, text string) error {
 		return fmt.Errorf("no content to post")
 	}
 
-	// If only one chunk, post as a single message
-	if len(chunks) == 1 {
-		// Make up to 2 attempts in case of auth failure
-		for attempt := 0; attempt < 2; attempt++ {
-			_, err := c.CreatePost(ctx, chunks[0])
-			if err != nil {
-				// If unauthorized and it's the first attempt, try again
-				if c.accessJWT == "" && attempt == 0 {
-					c.logger.InfoContext(ctx, "Auth token cleared during post, will retry")
-					continue
-				}
-				return err
-			}
-			return nil
+	var root, parent reference
+	for i, chunk := range chunks {
+		var replyTo *reply
+		if i > 0 {
+			replyTo = &reply{Root: root, Parent: parent}
+
+			// Add a small delay between posts to avoid rate limiting
+			time.Sleep(500 * time.Millisecond)
 		}
-		return fmt.Errorf("failed to post after retry")
-	}
 
-	// Create the first post in the thread
-	// Make up to 2 attempts in case of auth failure
-	var rootPost *postResponse
-	var err error
-
-	for attempt := 0; attempt < 2; attempt++ {
-		rootPost, err = c.CreatePost(ctx, chunks[0])
+		resp, err := c.createPost(ctx, chunk, replyTo)
+		// An empty token means the login failed or the post got a 401, so nothing was posted.
+		// Never retry other errors: after a 500 or a timeout the post may exist.
+		if err != nil && c.accessJWT == "" {
+			c.logger.InfoContext(ctx, "Not logged in to Bluesky, will retry",
+				slog.Int("chunk", i+1), slog.Any("err", err))
+			resp, err = c.createPost(ctx, chunk, replyTo)
+		}
 		if err != nil {
-			// If unauthorized and it's the first attempt, try again
-			if c.accessJWT == "" && attempt == 0 {
-				c.logger.InfoContext(ctx, "Auth token cleared during post, will retry")
-				continue
-			}
-			return fmt.Errorf("failed to post first message in thread: %w", err)
-		}
-		break
-	}
-
-	if rootPost == nil {
-		return fmt.Errorf("failed to post first message in thread after retry")
-	}
-
-	rootURI := rootPost.URI
-	rootCID := rootPost.CID
-	parentURI := rootPost.URI
-	parentCID := rootPost.CID
-
-	// Create all subsequent posts as replies to the previous one
-	for i := 1; i < len(chunks); i++ {
-		var resp *postResponse
-
-		// Make up to 2 attempts in case of auth failure
-		for attempt := 0; attempt < 2; attempt++ {
-			resp, err = c.CreateReplyPost(ctx, chunks[i], rootURI, rootCID, parentURI, parentCID)
-			if err != nil {
-				// If unauthorized and it's the first attempt, try again
-				if c.accessJWT == "" && attempt == 0 {
-					c.logger.InfoContext(ctx, "Auth token cleared during reply, will retry",
-						slog.Int("chunk", i+1))
-					continue
-				}
-				return fmt.Errorf("failed to post message %d in thread: %w", i+1, err)
-			}
-			break
+			return fmt.Errorf("failed to post message %d of %d: %w", i+1, len(chunks), err)
 		}
 
-		if resp == nil {
-			return fmt.Errorf("failed to post message %d in thread after retry", i+1)
+		parent = reference{CID: resp.CID, URI: resp.URI}
+		if i == 0 {
+			root = parent
 		}
-
-		// Update the parent reference for the next post in the thread
-		parentURI = resp.URI
-		parentCID = resp.CID
-
-		// Add a small delay between posts to avoid rate limiting
-		time.Sleep(500 * time.Millisecond)
 	}
 
 	return nil
@@ -526,12 +406,6 @@ func (c *BlueSkyClient) Post(ctx context.Context, text string) error {
 
 	if c.handle == "" || c.password == "" {
 		return fmt.Errorf("bluesky credentials not configured")
-	}
-
-	// Check if we have a valid session before posting
-	if c.accessJWT != "" && !c.ValidateSession(ctx) {
-		c.logger.InfoContext(ctx, "Bluesky session is invalid, logging in again")
-		c.accessJWT = "" // Clear the token to force login
 	}
 
 	chunks := SplitTextForThread(text)
